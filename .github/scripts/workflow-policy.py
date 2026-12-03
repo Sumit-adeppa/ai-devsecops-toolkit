@@ -41,7 +41,7 @@ def job_blocks(content):
 
 def checkout_steps(job_text):
     """Return every checkout action step block in a job."""
-    steps = re.split(r"(?m)^\s{6}-\s+", job_text)
+    steps = re.split(r"(?m)^[ ]{6}-[ ]+", job_text)
     return [
         step for step in steps
         if re.search(r"(?m)^\s*uses:\s*actions/checkout@", step)
@@ -58,10 +58,10 @@ def validate_workflow(path, content):
     if not blocks:
         report(path, "declare at least one job under jobs:.")
     for name, block in blocks:
-        if not re.search(r"(?m)^\s{4}timeout-minutes:\s*[1-9][0-9]*\s*$", block):
+        if not re.search(r"(?m)^[ ]{4}timeout-minutes:[ ]*[1-9][0-9]*[ ]*$", block):
             report(path, f"job '{name}' must set its own timeout-minutes value.")
         for step in checkout_steps(block):
-            if not re.search(r"(?m)^\s{8}persist-credentials:\s*false\s*$", step):
+            if not re.search(r"(?m)^[ ]{8}persist-credentials:[ ]*false[ ]*$", step):
                 report(path, f"job '{name}' has a checkout step without persist-credentials: false.")
 
     for number, line in enumerate(content.splitlines(), 1):
