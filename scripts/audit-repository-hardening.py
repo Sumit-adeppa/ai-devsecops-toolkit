@@ -22,7 +22,7 @@ class GitHubAPI:
     """Minimal HTTPS client pinned to api.github.com (no caller-controlled host)."""
 
     def get(self, path: str):
-        if (path != f"/repos/{REPO}" and not path.startswith(f"/repos/{REPO}/") or any(char in path for char in "\r\n"):
+        if path != f"/repos/{REPO}" and not path.startswith(f"/repos/{REPO}/") or any(char in path for char in "\r\n"):
             return 0, {"message": "Rejected invalid GitHub API path"}
 
         headers = {
