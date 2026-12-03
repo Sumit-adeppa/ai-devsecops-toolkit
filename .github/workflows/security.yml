@@ -80,7 +80,7 @@ jobs:
           tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
           sudo install /tmp/trivy /usr/local/bin/trivy
       - name: Scan filesystem
-        run: trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 --ignore-unfiled .
+        run: trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 .
 
   checkov:
     name: Infrastructure as code - Checkov
