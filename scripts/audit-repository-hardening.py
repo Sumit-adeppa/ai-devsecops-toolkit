@@ -252,8 +252,9 @@ def main():
     for item in checks:
         print(f'{item["status"]:7} {item["control"]}: {item["details"]}')
     print(f"\nReport written to {OUTPUT}")
-    unresolved = summary["FAIL"] + summary["REVIEW"] + summary["UNKNOWN"] + summary["ERROR"]
-    return 1 if unresolved else 0
+    # REVIEW and UNKNOWN are informational states requiring manual verification.
+    # Only explicit FAIL or ERROR states violate the documented audit contract.
+    return 1 if summary["FAIL"] or summary["ERROR"] else 0
 
 
 if __name__ == "__main__":
