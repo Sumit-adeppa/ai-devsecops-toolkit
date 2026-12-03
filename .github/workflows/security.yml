@@ -1,0 +1,119 @@
+name: Security
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**", "chore/**"]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: SAST - Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install and scan
+        run: |
+          python -m pip install --user semgrep==1.188.0
+          export PATH="$HOME/.local/bin:$PATH"
+          semgrep scan --config p/default --error --metrics=off .
+
+  gitleaks:
+    name: Secret detection - Gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Gitleaks
+        run: |
+          version=8.24.2
+          curl --fail --silent --show-error --location "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install /tmp/gitleaks /usr/local/bin/gitleaks
+      - name: Scan full history
+        run: gitleaks git . --config .gitleaks.toml --redact --exit-code 1
+
+  osv:
+    name: Dependency vulnerabilities - OSV-Scanner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install OSV-Scanner
+        run: |
+          version=v2.0.2
+          curl --fail --silent --show-error --location "https://github.com/google/osv-scanner/releases/download/${version}/osv-scanner_linux_amd64" -o /tmp/osv-scanner
+          sudo install /tmp/osv-scanner /usr/local/bin/osv-scanner
+      - name: Scan source and lockfiles when manifests exist
+        shell: bash
+        run: |
+          if find . -type f \( -name 'go.mod' -o -name 'package-lock.json' -o -name 'npm-shrinkwrap.json' -o -name 'yarn.lock' -o -name 'pnpm-lock.yaml' -o -name 'pom.xml' -o -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'requirements.txt' -o -name 'poetry.lock' -o -name 'Pipfile.lock' -o -name 'Cargo.lock' \) -not -path './.git/*' | grep -q .; then
+            osv-scanner scan source -r .
+          else
+            echo "No supported dependency manifests found; skipping OSV scan."
+          fi
+
+  trivy:
+    name: Filesystem and misconfiguration - Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Scan filesystem with pinned Trivy container
+        run: docker run --rm -v "$PWD:/work" aquasec/trivy:0.77.0 fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 /work
+
+  checkov:
+    name: Infrastructure as code - Checkov
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install Checkov
+        run: python -m pip install checkov==3.2.390
+      - name: Scan IaC when present
+        shell: bash
+        run: |
+          if find . -type f \( -name '*.tf' -o -name '*.yaml' -o -name '*.yml' -o -name 'Dockerfile*' -o -name 'docker-compose*.yml' \) -not -path './.git/*' | grep -q .; then
+            checkov -d . --quiet --compact --soft-fail
+          else
+            echo "No supported IaC files found; skipping."
+          fi
+
+  zizmor:
+    name: GitHub Actions workflow security - zizmor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install zizmor
+        run: |
+          version=1.33.1
+          curl --fail --silent --show-error --location "https://github.com/zizmorcore/zizmor/releases/download/v${version}/zizmor-x86_64-unknown-linux-gnu.tar.gz" -o /tmp/zizmor.tar.gz
+          tar -xzf /tmp/zizmor.tar.gz -C /tmp
+          sudo install /tmp/zizmor /usr/local/bin/zizmor
+      - name: Audit workflows
+        run: zizmor .github/workflows

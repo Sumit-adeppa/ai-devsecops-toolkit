@@ -1,0 +1,4 @@
+# One exact origin per line. Add only systems you own or have written permission to test.
+# Examples:
+# http://127.0.0.1:8080
+# https://staging.example.internal

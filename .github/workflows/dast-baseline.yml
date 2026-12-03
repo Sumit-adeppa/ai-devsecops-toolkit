@@ -1,0 +1,47 @@
+name: Authorized DAST Baseline
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Exact origin from .security/allowed-targets.txt
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  zap-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate authorized target
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          target = os.environ["TARGET"].strip().rstrip("/")
+          parsed = urlparse(target)
+          if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.path not in {"", "/"} or parsed.query or parsed.fragment or parsed.username or parsed.password:
+              raise SystemExit("Target must be an exact HTTP(S) origin without credentials, path, query, or fragment.")
+          allowed = []
+          with open(".security/allowed-targets.txt", encoding="utf-8") as f:
+              for line in f:
+                  line = line.strip()
+                  if line and not line.startswith("#"):
+                      allowed.append(line.rstrip("/"))
+          if target not in allowed:
+              raise SystemExit("Target is not present in .security/allowed-targets.txt. Add it only after obtaining authorization.")
+          print(f"Authorized origin selected: {parsed.scheme}://{parsed.netloc}")
+          PY
+      - name: Run OWASP ZAP passive baseline
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          docker run --rm --network host -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t "$TARGET" -m 3 -T 5 -I
