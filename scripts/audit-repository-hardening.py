@@ -15,14 +15,14 @@ API_HOST = "api.github.com"
 REPO = os.environ.get("GITHUB_REPOSITORY", "").strip()
 TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 OUTPUT = Path(os.environ.get("AUDIT_OUTPUT", "reports/phase-5-hardening.json"))
-REPO_PATTERN = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
+REPO_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
 
 
 class GitHubAPI:
     """Minimal HTTPS client pinned to api.github.com (no caller-controlled host)."""
 
     def get(self, path: str):
-        if path != f"/repos/{REPO}" and not path.startswith(f"/repos/{REPO}/") or any(char in path for char in "\r\n"):
+        if (path != f"/repos/{REPO}" and not path.startswith(f"/repos/{REPO}/")) or any(char in path for char in "\r\n"):
             return 0, {"message": "Rejected invalid GitHub API path"}
 
         headers = {
