@@ -53,19 +53,13 @@ class GitHubAPI:
 
 
 def state_from_response(status: int, data):
-    if status in (200, 204):
+    if status in (200, 204) and isinstance(data, dict):
         return "available", data
     if status in (401, 403, 404):
-        return "unknown", {
-            "http_status": status,
-            "message": data.get("message", "Access unavailable"),
-        }
-    return "error", {
-        "http_status": status,
-        "message": data.get("message", "Unexpected API response"),
-    }
-
-
+        message = data.get("message", "Access unavailable") if isinstance(data, dict) else "Access unavailable"
+        return "unknown", {"http_status": status, "message": message}
+    message = data.get("message", "Unexpected API response") if isinstance(data, dict) else "Unexpected API response"
+    return "error", {"http_status": status, "message": message}
 def check(name, status, data, evaluator):
     state, payload = state_from_response(status, data)
     if state != "available":
@@ -201,10 +195,10 @@ def main():
         status,
         actions_permissions,
         lambda data: (
-            "PASS" if data.get("enabled") is True and data.get("allowed_actions") in {"selected", "local_only"}
+            "PASS" if data.get("enabled") is False or data.get("allowed_actions") in {"selected", "local_only"}
             else "REVIEW",
             {"enabled": data.get("enabled"), "allowed_actions": data.get("allowed_actions"),
-             "expected_allowed_actions": ["selected", "local_only"]},
+             "expected_allowed_actions": ["disabled", "selected", "local_only"]},
         ),
     ))
 
