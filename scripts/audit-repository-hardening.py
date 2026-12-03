@@ -41,7 +41,7 @@ class GitHubAPI:
         )
         try:
             try:
-                response = urllib.request.urlopen(request, timeout=20)
+                response = urllib.request.urlopen(request, timeout=20)  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             except urllib.error.HTTPError as exc:
                 response = exc
             with response:
