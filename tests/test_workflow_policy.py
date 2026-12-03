@@ -1,6 +1,5 @@
 """Regression tests for the GitHub Actions workflow policy checker."""
 import importlib.util
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -13,11 +12,7 @@ SPEC.loader.exec_module(POLICY)
 class WorkflowPolicyTests(unittest.TestCase):
     def setUp(self):
         POLICY.ERRORS.clear()
-        self.temp = tempfile.TemporaryDirectory()
-        self.path = Path(self.temp.name) / "workflow.yml"
-
-    def tearDown(self):
-        self.temp.cleanup()
+        self.path = POLICY.ROOT / ".github" / "workflows" / "_policy-test.yml"
 
     def test_accepts_per_job_timeout_and_safe_checkout(self):
         content = """permissions:
