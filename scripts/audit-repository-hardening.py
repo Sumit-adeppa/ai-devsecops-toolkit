@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only GitHub repository hardening audit.
-
-Uses only the Python standard library. Missing administrative API permissions are
-reported as UNKNOWN, never interpreted as a passing control.
-"""
+"""Read-only GitHub repository hardening audit using the Python standard library."""
 from __future__ import annotations
 
 import json
@@ -32,7 +28,8 @@ class GitHubAPI:
         )
         try:
             with urllib.request.urlopen(request, timeout=20) as response:
-                return response.status, json.loads(response.read().decode("utf-8"))
+                raw = response.read().decode("utf-8")
+                return response.status, json.loads(raw) if raw else {"enabled": True}
         except urllib.error.HTTPError as exc:
             try:
                 detail = json.loads(exc.read().decode("utf-8"))
@@ -44,7 +41,7 @@ class GitHubAPI:
 
 
 def state_from_response(status: int, data):
-    if status == 200:
+    if status in (200, 204):
         return "available", data
     if status in (401, 403, 404):
         return "unknown", {"http_status": status, "message": data.get("message", "Access unavailable")}
@@ -59,6 +56,56 @@ def check(name, status, data, evaluator):
     return {"control": name, "status": outcome, "details": details}
 
 
+def evaluate_protection(data):
+    reviews = data.get("required_pull_request_reviews") or {}
+    status_checks = data.get("required_status_checks") or {}
+    conversation = data.get("required_conversation_resolution") or {}
+    force_pushes = data.get("allow_force_pushes") or {}
+    deletions = data.get("allow_deletions") or {}
+    approvals = reviews.get("required_approving_review_count", 0)
+    check_names = status_checks.get("contexts") or [
+        item.get("context") for item in status_checks.get("checks", []) if item.get("context")
+    ]
+    controls = {
+        "pull_request_reviews_required": bool(reviews) and approvals >= 1,
+        "required_status_checks_configured": bool(check_names),
+        "conversation_resolution_required": conversation.get("enabled") is True,
+        "force_pushes_restricted": force_pushes.get("enabled") is False,
+        "branch_deletion_restricted": deletions.get("enabled") is False,
+    }
+    missing = [name for name, enabled in controls.items() if not enabled]
+    return ("PASS" if not missing else "FAIL", {
+        "controls": controls,
+        "required_approvals": approvals,
+        "required_status_checks": check_names,
+        "missing": missing,
+    })
+
+
+def add_security_feature_checks(checks, security):
+    if not isinstance(security, dict):
+        checks.append({
+            "control": "Repository security feature settings",
+            "status": "UNKNOWN",
+            "details": {"message": "GitHub did not include security_and_analysis in repository metadata."},
+        })
+        return
+    features = {
+        "Secret scanning": "secret_scanning",
+        "Secret scanning push protection": "secret_scanning_push_protection",
+        "Dependabot security updates": "dependabot_security_updates",
+    }
+    for label, key in features.items():
+        feature = security.get(key)
+        status = feature.get("status") if isinstance(feature, dict) else None
+        outcome = "PASS" if status == "enabled" else "REVIEW" if status == "disabled" else "UNKNOWN"
+        checks.append({
+            "control": label,
+            "status": outcome,
+            "details": {"configured_status": status, "expected": "enabled"},
+        })
+
+
 def main():
     if not REPO or "/" not in REPO:
         print("GITHUB_REPOSITORY must be set as owner/name.", file=sys.stderr)
@@ -66,57 +113,45 @@ def main():
 
     api = GitHubAPI()
     checks = []
-
     status, repo_data = api.get(f"/repos/{REPO}")
     if status != 200:
         print(f"Cannot read repository metadata: HTTP {status}: {repo_data}", file=sys.stderr)
         return 2
 
-    default_branch = repo_data.get("default_branch", "main")
-    checks.append({
-        "control": "Repository visibility",
-        "status": "PASS" if repo_data.get("visibility") == "private" else "REVIEW",
-        "details": {"visibility": repo_data.get("visibility"), "expected": "private"},
-    })
-    checks.append({
-        "control": "Default branch",
-        "status": "PASS" if default_branch else "FAIL",
-        "details": {"default_branch": default_branch},
-    })
-    checks.append({
-        "control": "Delete branch on merge",
-        "status": "PASS" if repo_data.get("delete_branch_on_merge") else "REVIEW",
-        "details": {"enabled": repo_data.get("delete_branch_on_merge")},
-    })
-    checks.append({
-        "control": "Automatic merge",
-        "status": "REVIEW" if repo_data.get("allow_auto_merge") else "PASS",
-        "details": {"enabled": repo_data.get("allow_auto_merge")},
-    })
+    default_branch = repo_data.get("default_branch", "")
+    checks.extend([
+        {
+            "control": "Repository visibility",
+            "status": "PASS" if repo_data.get("visibility") == "private" else "REVIEW",
+            "details": {"visibility": repo_data.get("visibility"), "expected": "private"},
+        },
+        {
+            "control": "Default branch",
+            "status": "PASS" if default_branch else "FAIL",
+            "details": {"default_branch": default_branch},
+        },
+        {
+            "control": "Delete branch on merge",
+            "status": "PASS" if repo_data.get("delete_branch_on_merge") is True else "REVIEW",
+            "details": {"enabled": repo_data.get("delete_branch_on_merge")},
+        },
+        {
+            "control": "Automatic merge",
+            "status": "REVIEW" if repo_data.get("allow_auto_merge") else "PASS",
+            "details": {"enabled": repo_data.get("allow_auto_merge")},
+        },
+    ])
 
     status, branch = api.get(f"/repos/{REPO}/branches/{default_branch}")
     checks.append(check(
         "Default branch protection",
         status,
         branch,
-        lambda d: ("PASS" if d.get("protected") else "FAIL",
-                   {"protected": d.get("protected"), "branch": default_branch}),
+        lambda data: ("PASS" if data.get("protected") is True else "FAIL",
+                      {"protected": data.get("protected"), "branch": default_branch}),
     ))
 
     status, protection = api.get(f"/repos/{REPO}/branches/{default_branch}/protection")
-    def evaluate_protection(data):
-        required = data.get("required_pull_request_reviews") or {}
-        checks_obj = data.get("required_status_checks") or {}
-        restrictions = data.get("restrictions")
-        fields = {
-            "required_pull_request_reviews": bool(required),
-            "required_status_checks": bool(checks_obj),
-            "conversation_resolution": bool(data.get("required_conversation_resolution", {}).get("enabled")),
-            "force_push_restricted": data.get("allow_force_pushes", {}).get("enabled") is False,
-            "deletion_restricted": data.get("allow_deletions", {}).get("enabled") is False,
-        }
-        missing = [key for key, value in fields.items() if not value]
-        return ("PASS" if not missing else "FAIL", {"controls": fields, "missing": missing})
     checks.append(check("Branch protection policy details", status, protection, evaluate_protection))
 
     status, workflow_permissions = api.get(f"/repos/{REPO}/actions/permissions/workflow")
@@ -124,10 +159,14 @@ def main():
         "GitHub Actions workflow token default",
         status,
         workflow_permissions,
-        lambda d: ("PASS" if d.get("default_workflow_permissions") == "read"
-                   and d.get("can_approve_pull_request_reviews") is False else "REVIEW",
-                   {"default_workflow_permissions": d.get("default_workflow_permissions"),
-                    "can_approve_pull_request_reviews": d.get("can_approve_pull_request_reviews")}),
+        lambda data: (
+            "PASS" if data.get("default_workflow_permissions") == "read"
+            and data.get("can_approve_pull_request_reviews") is False else "REVIEW",
+            {
+                "default_workflow_permissions": data.get("default_workflow_permissions"),
+                "can_approve_pull_request_reviews": data.get("can_approve_pull_request_reviews"),
+            },
+        ),
     ))
 
     status, actions_permissions = api.get(f"/repos/{REPO}/actions/permissions")
@@ -135,38 +174,38 @@ def main():
         "GitHub Actions allowed actions",
         status,
         actions_permissions,
-        lambda d: ("REVIEW" if d.get("enabled") is False else "PASS",
-                   {"enabled": d.get("enabled"), "allowed_actions": d.get("allowed_actions")}),
+        lambda data: (
+            "REVIEW" if data.get("enabled") is False else "PASS",
+            {"enabled": data.get("enabled"), "allowed_actions": data.get("allowed_actions")},
+        ),
     ))
 
-    status, security = api.get(f"/repos/{REPO}")
-    if status == 200:
-        security_status, security_data = api.get(f"/repos/{REPO}/security-and-analysis")
-        checks.append(check(
-            "Repository security features",
-            security_status,
-            security_data,
-            lambda d: ("REVIEW", {
-                key: (value or {}).get("status") if isinstance(value, dict) else value
-                for key, value in d.items()
-            }),
-        ))
+    add_security_feature_checks(checks, repo_data.get("security_and_analysis"))
 
     status, dependabot = api.get(f"/repos/{REPO}/automated-security-fixes")
-    checks.append(check(
-        "Dependabot security updates",
-        status,
-        dependabot,
-        lambda d: ("PASS" if d.get("enabled") else "REVIEW", {"enabled": d.get("enabled")}),
-    ))
+    if status == 404:
+        checks.append({
+            "control": "Dependabot automated security fixes",
+            "status": "REVIEW",
+            "details": {"http_status": 404, "message": "Feature may be disabled or unavailable; verify in Settings."},
+        })
+    else:
+        checks.append(check(
+            "Dependabot automated security fixes",
+            status,
+            dependabot,
+            lambda data: ("PASS" if data.get("enabled") is True else "REVIEW",
+                          {"enabled": data.get("enabled")}),
+        ))
 
+    summary = {key: sum(item["status"] == key for item in checks)
+               for key in ("PASS", "FAIL", "REVIEW", "UNKNOWN", "ERROR")}
     report = {
         "schema_version": 1,
         "repository": REPO,
         "default_branch": default_branch,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "summary": {key: sum(c["status"] == key for c in checks)
-                    for key in ("PASS", "FAIL", "REVIEW", "UNKNOWN", "ERROR")},
+        "summary": summary,
         "checks": checks,
         "interpretation": "UNKNOWN means the API did not expose the setting; verify it in GitHub Settings. It is not a pass.",
     }
@@ -175,7 +214,7 @@ def main():
     for item in checks:
         print(f'{item["status"]:7} {item["control"]}: {item["details"]}')
     print(f"\nReport written to {OUTPUT}")
-    return 1 if report["summary"]["FAIL"] or report["summary"]["ERROR"] else 0
+    return 1 if summary["FAIL"] or summary["ERROR"] else 0
 
 
 if __name__ == "__main__":
