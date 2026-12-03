@@ -1,0 +1,31 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+.local/
+.ollama/
+models/
+
+# Tool output
+reports/
+artifacts/
+*.sarif
+*.jsonl
+*.log
+*.out
+*.sbom
+*.cdx.json
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
