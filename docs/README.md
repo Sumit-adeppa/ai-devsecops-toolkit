@@ -33,3 +33,17 @@ This directory is the documentation hub for **AI DevSecOps Toolkit**. It describ
 - Repository-level settings that cannot be verified by the automation must be checked in GitHub Settings.
 
 For contribution requirements, see [CONTRIBUTING.md](../CONTRIBUTING.md). For reporting vulnerabilities, see [SECURITY.md](../SECURITY.md).
+
+## Project phase notes
+
+- [Phase 2](PHASE-2-SUPPLY-CHAIN-API-TESTING.md): supply-chain and API testing foundation.
+- [Phase 3](PHASE-3-RELEASE-GOVERNANCE.md): release governance controls.
+- [Phase 4](PHASE-4-SECURITY-FINDINGS.md): normalized findings and policy gates.
+- [Phase 5](PHASE-5-REPOSITORY-HARDENING.md): repository-level hardening and read-only settings audit.
+- [Phase 6 readiness](DAST-API-TESTING.md): existing passive DAST/API contract workflows and prerequisites for an authorized live run.
+
+## Repository root references
+
+- [Main README](../README.md)
+- [Contribution guide](../CONTRIBUTING.md)
+- [Security policy](../SECURITY.md)
