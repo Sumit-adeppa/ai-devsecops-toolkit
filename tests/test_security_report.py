@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from security_report import build_report, markdown_report
+from security_report import build_report, markdown_report, severity
 
 
 class SecurityReportTests(unittest.TestCase):
@@ -132,6 +132,56 @@ class SecurityReportTests(unittest.TestCase):
         rendered = markdown_report(report)
         self.assertIn("## Severity summary", rendered)
         self.assertIn("## Scanner status", rendered)
+
+    def test_malformed_scanner_report_fails_closed(self):
+        cases = {
+            "semgrep": {},
+            "gitleaks": {"unexpected": []},
+            "osv": {},
+            "trivy": {},
+            "checkov": {"unexpected": []},
+            "zizmor": {"unexpected": []},
+        }
+        for scanner, payload in cases.items():
+            with self.subTest(scanner=scanner):
+                self.write_report(scanner, payload)
+                report, status = build_report(self.inputs, self.policy, False)
+                self.assertEqual(status, 2)
+                self.assertTrue(any(f"invalid scanner reports: {scanner}" in error
+                                    for error in report["errors"]))
+                (self.inputs / f"{scanner}.json").unlink()
+
+    def test_unknown_severity_defaults_to_high(self):
+        self.assertEqual(severity("UNRECOGNIZED"), "HIGH")
+        self.assertEqual(severity(None), "HIGH")
+
+    def test_trivy_metadata_only_report_is_valid_empty_scan(self):
+        self.write_report("trivy", {
+            "SchemaVersion": 2,
+            "Trivy": {"Version": "0.77.0"},
+            "ReportID": "test-report-id",
+            "ArtifactType": "repository",
+            "ArtifactName": "/work",
+            "Metadata": {"RepoURL": "https://github.com/example/repo", "Commit": "0" * 40},
+        })
+        report, status = build_report(self.inputs, self.policy, False)
+        self.assertEqual(status, 0)
+        self.assertEqual(report["scanners"]["trivy"]["status"], "available")
+        self.assertEqual(report["summary"]["blocking_findings"], 0)
+
+    def test_checkov_list_schema_is_parsed(self):
+        self.write_report("checkov", [{
+            "results": {"failed_checks": [{
+                "check_id": "CKV_TEST_1",
+                "check_name": "Test finding",
+                "file_path": "infra/main.tf",
+                "severity": "HIGH",
+            }]}
+        }])
+        report, status = build_report(self.inputs, self.policy, False)
+        self.assertEqual(status, 1)
+        self.assertEqual(report["summary"]["blocking_findings"], 1)
+        self.assertEqual(report["findings"][0]["rule_id"], "CKV_TEST_1")
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@ def scalar(value: Any, default: str = "") -> str:
     return str(value) if isinstance(value, (str, int, float)) else default
 
 
-def severity(value: Any, default: str = "MEDIUM") -> str:
+def severity(value: Any, default: str = "HIGH") -> str:
     raw = scalar(value).upper().replace("SEVERITY.", "").strip()
     raw = SEVERITY_NAMES.get(raw, raw)
     return raw if raw in RANK else default
@@ -67,10 +67,18 @@ def add_finding(out: list[dict[str, Any]], scanner: str, rule: Any, level: Any,
 
 
 def parse_sarif(data: dict[str, Any], scanner: str) -> list[dict[str, Any]]:
+    if not isinstance(data, dict) or not isinstance(data.get("runs"), list):
+        raise ValueError(f"{scanner} SARIF report must contain a runs array")
     findings: list[dict[str, Any]] = []
-    for run in data.get("runs", []):
-        for item in run.get("results", []):
+    for run in data["runs"]:
+        if not isinstance(run, dict) or not isinstance(run.get("results"), list):
+            raise ValueError(f"{scanner} SARIF run must contain a results array")
+        for item in run["results"]:
+            if not isinstance(item, dict):
+                raise ValueError(f"{scanner} SARIF result must be an object")
             locations = item.get("locations") or []
+            if not isinstance(locations, list):
+                raise ValueError(f"{scanner} SARIF locations must be an array")
             physical = locations[0].get("physicalLocation", {}) if locations else {}
             artifact = physical.get("artifactLocation", {})
             region = physical.get("region", {})
@@ -84,21 +92,39 @@ def parse_sarif(data: dict[str, Any], scanner: str) -> list[dict[str, Any]]:
 
 
 def parse_semgrep(data: Any) -> list[dict[str, Any]]:
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        raise ValueError("Semgrep report must contain a results array")
     findings = []
-    for item in data.get("results", []) if isinstance(data, dict) else []:
+    for item in data["results"]:
+        if not isinstance(item, dict):
+            raise ValueError("Semgrep results must contain objects")
         extra = item.get("extra", {})
+        if not isinstance(extra, dict):
+            raise ValueError("Semgrep result extra field must be an object")
         metadata = extra.get("metadata", {})
+        if not isinstance(metadata, dict):
+            metadata = {}
+        start = item.get("start", {})
+        if not isinstance(start, dict):
+            start = {}
         add_finding(findings, "semgrep", item.get("check_id"),
                     extra.get("severity"), item.get("check_id"), extra.get("message"),
-                    item.get("path"), item.get("start", {}).get("line"),
+                    item.get("path"), start.get("line"),
                     advisory=metadata.get("cwe") or metadata.get("owasp"))
     return findings
 
 
 def parse_gitleaks(data: Any) -> list[dict[str, Any]]:
+    if isinstance(data, list):
+        items = data
+    elif isinstance(data, dict) and isinstance(data.get("findings"), list):
+        items = data["findings"]
+    else:
+        raise ValueError("Gitleaks report must be a findings array")
     findings = []
-    items = data if isinstance(data, list) else data.get("findings", []) if isinstance(data, dict) else []
     for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Gitleaks findings must contain objects")
         # Never copy Secret, Match, line contents, or author identity fields.
         add_finding(findings, "gitleaks", item.get("RuleID") or item.get("rule"),
                     "HIGH", item.get("Description") or item.get("RuleID"),
@@ -112,6 +138,8 @@ def cvss_severity(vulnerability: dict[str, Any]) -> str:
     if isinstance(database, dict) and database.get("severity"):
         return severity(database["severity"])
     for entry in vulnerability.get("severity", []) or []:
+        if not isinstance(entry, dict):
+            continue
         score = scalar(entry.get("score")).strip()
         if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", score):
             number = float(score)
@@ -122,17 +150,25 @@ def cvss_severity(vulnerability: dict[str, Any]) -> str:
 
 
 def parse_osv(data: Any) -> list[dict[str, Any]]:
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        raise ValueError("OSV report must contain a results array")
     findings = []
-    if not isinstance(data, dict):
-        return findings
-    for result in data.get("results", []):
+    for result in data["results"]:
+        if not isinstance(result, dict) or not isinstance(result.get("packages"), list):
+            raise ValueError("OSV results must contain package arrays")
         source = result.get("source", {})
         source_path = source.get("path", "") if isinstance(source, dict) else ""
-        for package_entry in result.get("packages", []):
+        for package_entry in result["packages"]:
+            if not isinstance(package_entry, dict) or not isinstance(package_entry.get("vulnerabilities"), list):
+                raise ValueError("OSV package entries must contain vulnerability arrays")
             package = package_entry.get("package", {})
+            if not isinstance(package, dict):
+                raise ValueError("OSV package metadata must be an object")
             name = scalar(package.get("name"))
             version = scalar(package.get("version"))
-            for vuln in package_entry.get("vulnerabilities", []):
+            for vuln in package_entry["vulnerabilities"]:
+                if not isinstance(vuln, dict):
+                    raise ValueError("OSV vulnerabilities must contain objects")
                 add_finding(findings, "osv", vuln.get("id"),
                             cvss_severity(vuln), vuln.get("summary") or vuln.get("id"),
                             vuln.get("details") or vuln.get("summary"), source_path,
@@ -142,12 +178,35 @@ def parse_osv(data: Any) -> list[dict[str, Any]]:
 
 
 def parse_trivy(data: Any) -> list[dict[str, Any]]:
-    findings = []
     if not isinstance(data, dict):
-        return findings
-    for result in data.get("Results", []) or []:
+        raise ValueError("Trivy report must be a JSON object")
+    # Trivy 0.77 emits a metadata-only envelope when a scan has no findings.
+    # Validate that envelope rather than treating an absent Results key as a broken report.
+    if "Results" not in data:
+        metadata = data.get("Trivy")
+        if (
+            data.get("SchemaVersion") == 2
+            and isinstance(metadata, dict)
+            and isinstance(metadata.get("Version"), str)
+            and metadata.get("Version")
+            and isinstance(data.get("ReportID"), str)
+            and isinstance(data.get("ArtifactType"), str)
+        ):
+            return []
+        raise ValueError("Trivy report must contain Results or a valid metadata-only envelope")
+    if not isinstance(data["Results"], list):
+        raise ValueError("Trivy Results must be an array")
+    findings = []
+    for result in data["Results"]:
+        if not isinstance(result, dict):
+            raise ValueError("Trivy Results must contain objects")
+        for field in ("Vulnerabilities", "Misconfigurations", "Secrets"):
+            if field in result and not isinstance(result[field], list):
+                raise ValueError(f"Trivy {field} must be an array")
         target = result.get("Target", "")
         for item in result.get("Vulnerabilities", []) or []:
+            if not isinstance(item, dict):
+                raise ValueError("Trivy vulnerabilities must contain objects")
             package = scalar(item.get("PkgName"))
             version = scalar(item.get("InstalledVersion"))
             add_finding(findings, "trivy", item.get("VulnerabilityID"),
@@ -156,10 +215,14 @@ def parse_trivy(data: Any) -> list[dict[str, Any]]:
                         package=package + (("@" + version) if version else ""),
                         advisory=item.get("PrimaryURL") or item.get("VulnerabilityID"))
         for item in result.get("Misconfigurations", []) or []:
+            if not isinstance(item, dict):
+                raise ValueError("Trivy misconfigurations must contain objects")
             add_finding(findings, "trivy", item.get("ID"), item.get("Severity"),
                         item.get("Title") or item.get("ID"),
                         item.get("Message") or item.get("Description"), target)
         for item in result.get("Secrets", []) or []:
+            if not isinstance(item, dict):
+                raise ValueError("Trivy secrets must contain objects")
             # Do not include Trivy's Match or Code fields in the normalized report.
             add_finding(findings, "trivy", item.get("RuleID") or item.get("Category"),
                         item.get("Severity"), item.get("Title") or item.get("Category"),
@@ -168,29 +231,46 @@ def parse_trivy(data: Any) -> list[dict[str, Any]]:
 
 
 def parse_checkov(data: Any) -> list[dict[str, Any]]:
+    if isinstance(data, dict):
+        reports = [data]
+    elif isinstance(data, list) and data:
+        reports = data
+    else:
+        raise ValueError("Checkov report must be an object or a non-empty array of report objects")
     findings = []
-    if not isinstance(data, dict):
-        return findings
-    results = data.get("results", {})
-    failed = results.get("failed_checks", []) if isinstance(results, dict) else []
-    for item in failed:
-        line_range = item.get("file_line_range") or []
-        line = line_range[0] if line_range and isinstance(line_range[0], int) else None
-        add_finding(findings, "checkov", item.get("check_id"),
-                    item.get("severity") or "MEDIUM",
-                    item.get("check_name") or item.get("check_id"),
-                    item.get("check_name") or item.get("description"),
-                    item.get("file_path"), line)
+    for report in reports:
+        if not isinstance(report, dict):
+            raise ValueError("Checkov reports must contain objects")
+        results = report.get("results")
+        if not isinstance(results, dict) or not isinstance(results.get("failed_checks"), list):
+            raise ValueError("Checkov report results must contain a failed_checks array")
+        for item in results["failed_checks"]:
+            if not isinstance(item, dict):
+                raise ValueError("Checkov failed_checks must contain objects")
+            line_range = item.get("file_line_range") or []
+            line = line_range[0] if line_range and isinstance(line_range[0], int) else None
+            add_finding(findings, "checkov", item.get("check_id"),
+                        item.get("severity") or "HIGH",
+                        item.get("check_name") or item.get("check_id"),
+                        item.get("check_name") or item.get("description"),
+                        item.get("file_path"), line)
     return findings
 
 
 def parse_zizmor(data: Any) -> list[dict[str, Any]]:
-    if isinstance(data, dict) and "runs" in data:
+    if isinstance(data, dict):
+        if "runs" not in data:
+            raise ValueError("zizmor JSON object must contain SARIF runs")
         return parse_sarif(data, "zizmor")
+    if not isinstance(data, list):
+        raise ValueError("zizmor report must be a findings array or SARIF object")
     findings = []
-    items = data if isinstance(data, list) else []
-    for item in items:
+    for item in data:
+        if not isinstance(item, dict):
+            raise ValueError("zizmor findings must contain objects")
         locations = item.get("locations") or []
+        if not isinstance(locations, list):
+            raise ValueError("zizmor locations must be an array")
         path = ""
         line = None
         if locations:
@@ -201,6 +281,8 @@ def parse_zizmor(data: Any) -> list[dict[str, Any]]:
             row = concrete.get("start_point", {}).get("row")
             line = row + 1 if isinstance(row, int) else None
         determinations = item.get("determinations", {})
+        if not isinstance(determinations, dict):
+            determinations = {}
         add_finding(findings, "zizmor", item.get("ident"),
                     determinations.get("severity"), item.get("ident"),
                     item.get("desc"), path, line, advisory=item.get("url"))
