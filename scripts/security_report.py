@@ -178,8 +178,24 @@ def parse_osv(data: Any) -> list[dict[str, Any]]:
 
 
 def parse_trivy(data: Any) -> list[dict[str, Any]]:
-    if not isinstance(data, dict) or not isinstance(data.get("Results"), list):
-        raise ValueError("Trivy report must contain a Results array")
+    if not isinstance(data, dict):
+        raise ValueError("Trivy report must be a JSON object")
+    # Trivy 0.77 emits a metadata-only envelope when a scan has no findings.
+    # Validate that envelope rather than treating an absent Results key as a broken report.
+    if "Results" not in data:
+        metadata = data.get("Trivy")
+        if (
+            data.get("SchemaVersion") == 2
+            and isinstance(metadata, dict)
+            and isinstance(metadata.get("Version"), str)
+            and metadata.get("Version")
+            and isinstance(data.get("ReportID"), str)
+            and isinstance(data.get("ArtifactType"), str)
+        ):
+            return []
+        raise ValueError("Trivy report must contain Results or a valid metadata-only envelope")
+    if not isinstance(data["Results"], list):
+        raise ValueError("Trivy Results must be an array")
     findings = []
     for result in data["Results"]:
         if not isinstance(result, dict):
