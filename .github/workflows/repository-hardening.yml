@@ -1,0 +1,51 @@
+name: Repository Hardening Audit
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/audit-repository-hardening.py"
+      - ".github/workflows/repository-hardening.yml"
+      - "docs/PHASE-5-REPOSITORY-HARDENING.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-hardening-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Read-only repository settings audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      security-events: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Validate audit script syntax
+        run: python -m py_compile scripts/audit-repository-hardening.py
+
+      - name: Run repository settings audit
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AUDIT_OUTPUT: reports/phase-5-hardening.json
+        run: python scripts/audit-repository-hardening.py
+
+      - name: Upload hardening audit report
+        if: always() && hashFiles('reports/phase-5-hardening.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: phase-5-hardening-report
+          path: reports/phase-5-hardening.json
+          if-no-files-found: error
+          retention-days: 30
