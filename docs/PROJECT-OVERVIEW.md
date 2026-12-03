@@ -1,0 +1,81 @@
+# AI DevSecOps Toolkit: Project Overview
+
+## 1. Purpose
+
+AI DevSecOps Toolkit is a private-repository-first automation project for repeatable software delivery checks and defensive security validation. It combines GitHub Actions, open-source scanners, security-report normalization, software inventory generation, release-integrity checks, repository-hardening audits, and optional local AI-assisted pull-request review.
+
+The repository description identifies Java Spring Boot microservices and React applications as intended application contexts. The toolkit itself is primarily implemented through Python utilities, shell/PowerShell scripts, configuration, and GitHub Actions workflows.
+
+## 2. Goals
+
+1. Detect common insecure source patterns and exposed secrets.
+2. Identify known dependency vulnerabilities and infrastructure misconfigurations.
+3. Run reproducible CI checks for supported project manifests.
+4. Normalize scanner output into a consistent, privacy-conscious report.
+5. Generate CycloneDX software bills of materials (SBOMs).
+6. Scan a root-level container image when a Dockerfile is present.
+7. Provide controlled, manually dispatched DAST and API contract checks.
+8. Audit selected GitHub repository security settings without modifying them.
+9. Package reviewed main-branch commits with checksums and an SBOM.
+10. Offer optional local AI review while retaining human approval and merge control.
+
+## 3. Non-goals
+
+The current implementation is not:
+- A managed hosted security platform or vulnerability database.
+- A guarantee that an application is secure or free from vulnerabilities.
+- An unattended penetration-testing platform.
+- An authorization mechanism for testing third-party systems.
+- An authenticated DAST solution.
+- A replacement for manual code review, threat modeling, incident response, or a professional penetration test.
+- An automated code-merging agent.
+
+Nuclei, authenticated DAST, and active penetration testing are not enabled in the current workflows.
+
+## 4. Capability inventory
+
+| Area | Implementation | Primary entry point |
+|---|---|---|
+| CI | GitHub Actions manifest detection and test execution | `.github/workflows/ci.yml` |
+| SAST | Semgrep Community Edition | `.github/workflows/security.yml` |
+| Secret detection | Gitleaks, with redacted reporting | `.github/workflows/security.yml` |
+| Dependency scanning | OSV-Scanner | `.github/workflows/security.yml` |
+| Filesystem and configuration scanning | Trivy | `.github/workflows/security.yml` |
+| IaC scanning | Checkov | `.github/workflows/security.yml` |
+| Workflow security | zizmor and a repository-specific policy checker | `.github/workflows/security.yml`, `.github/scripts/workflow-policy.py` |
+| Findings aggregation | Python normalizer and policy gate | `scripts/security_report.py` |
+| SBOM | Anchore Syft, CycloneDX JSON | `.github/workflows/sbom.yml` |
+| Container scan | Trivy image scan and Syft image SBOM | `.github/workflows/container-security.yml` |
+| DAST | OWASP ZAP passive baseline | `.github/workflows/dast-baseline.yml` |
+| API contract checks | Schemathesis, GET-only bounded run | `.github/workflows/api-contract-test.yml` |
+| Repository settings audit | Read-only GitHub API audit | `.github/workflows/repository-hardening.yml` |
+| Release packaging | Git archive, SHA-256 manifest, CycloneDX SBOM | `.github/workflows/release.yml` |
+| Local AI PR review | Ollama and PR-Agent example configuration | `docker-compose.ai.yml`, `config/.pr_agent.toml` |
+
+## 5. Project phases
+
+The documentation records the repository's staged evolution:
+
+- **Phase 2:** SBOM generation, container security, and API contract testing.
+- **Phase 3:** Workflow policy checks and release governance.
+- **Phase 4:** Consolidated scanner findings, severity mapping, and exception policy.
+- **Phase 5:** Repository-level hardening audit and security configuration guidance.
+- **Phase 6:** DAST and API security validation expansion is the next planned implementation stage. Existing baseline workflows are present; target authorization and a real OpenAPI schema are not configured by default.
+
+The phase labels describe implementation increments, not independent security certifications.
+
+## 6. Current operational constraints
+
+- The repository's default branch is `main`.
+- CI and security workflows use read-only repository permissions at workflow scope.
+- Third-party GitHub Actions are pinned to full commit SHAs in the current workflow files.
+- DAST and API contract workflows require manual dispatch.
+- `.security/allowed-targets.txt` contains examples/comments only until an authorized origin is added.
+- The API workflow expects an OpenAPI JSON/YAML file inside the checked-out repository.
+- Container scanning is not applicable unless a root-level `Dockerfile` exists.
+- Local scanner scripts report missing tools as `SKIP`; skipped tools must not be counted as passing.
+- Repository settings audits may return `UNKNOWN` or `REVIEW` when GitHub permissions or plan capabilities prevent verification.
+
+## 7. Source of truth
+
+Workflow behavior is defined by the YAML files under `.github/workflows/`, scripts under `scripts/` and `.github/scripts/`, and configuration under `config/` and `.security/`. If this guide and executable configuration differ, verify the current code and update the documentation in the same pull request.
