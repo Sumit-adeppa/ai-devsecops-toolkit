@@ -1,21 +1,24 @@
 # Project Documentation
 
-This directory is the documentation hub for **AI DevSecOps Toolkit**. It describes the repository as it exists today, including its automation, scanner coverage, operational procedures, safety boundaries, and known limitations.
+This directory is the documentation hub for **AI DevSecOps Toolkit**. It describes the repository's purpose, architecture, automation, scanner coverage, operational procedures, safety boundaries, and known limitations.
 
 ## Start here
 
 | Guide | What it covers |
 |---|---|
-| [Project overview](PROJECT-OVERVIEW.md) | Purpose, capabilities, scope, status, and supported use cases |
+| [Project overview](PROJECT-OVERVIEW.md) | Purpose, capabilities, phase status, supported use cases, and non-goals |
 | [Architecture](ARCHITECTURE.md) | Components, trust boundaries, data flows, and workflow relationships |
 | [Getting started](GETTING-STARTED.md) | Prerequisites, local setup, Windows/Linux commands, and first checks |
 | [Workflow reference](WORKFLOWS.md) | GitHub Actions triggers, jobs, artifacts, permissions, and expected behavior |
-| [Security operations](SECURITY-OPERATIONS.md) | Scanner execution, consolidated findings, exceptions, SBOMs, and repository hardening |
+| [Configuration reference](CONFIGURATION.md) | Security policy, allowlist, scanner configuration, and safe changes |
+| [Security operations](SECURITY-OPERATIONS.md) | Scanner execution, consolidated findings, exceptions, SBOMs, and repository audit |
+| [Operating procedures](OPERATING-PROCEDURES.md) | Pull requests, finding triage, workflow failures, and evidence handling |
 | [DAST and API testing](DAST-API-TESTING.md) | Authorization, exact-origin allowlisting, ZAP baseline, and Schemathesis |
+| [Phase 6 readiness](PHASE-6-READINESS.md) | Scope, prerequisites, acceptance criteria, and restrictions for planned DAST/API expansion |
+| [Release operations](RELEASE-OPERATIONS.md) | Tagging, release artifacts, checksum verification, and SBOM handling |
 | [Troubleshooting](TROUBLESHOOTING.md) | Common failures, diagnostics, and safe recovery steps |
-| [Configuration reference](CONFIGURATION.md) | Security policy, allowlist, scanner settings, and safe configuration changes |
 
-## Existing specialist guides
+## Specialist guides
 
 - [Scanner coverage](SCANNERS.md)
 - [Threat model](THREAT-MODEL.md)
@@ -24,24 +27,26 @@ This directory is the documentation hub for **AI DevSecOps Toolkit**. It describ
 - [Phase 4: Security findings management](PHASE-4-SECURITY-FINDINGS.md)
 - [Phase 5: Repository hardening](PHASE-5-REPOSITORY-HARDENING.md)
 - [Local AI pull-request review](LOCAL-AI-PR-REVIEW.md)
+- [Contribution guide](CONTRIBUTING-GUIDE.md)
 
 ## Documentation conventions
 
-- Workflow names and file paths refer to the current repository implementation.
-- A scanner result marked **SKIP**, **UNKNOWN**, or **REVIEW** is not a passing security result.
+- Workflow names and file paths refer to the implementation inspected for this documentation change.
+- **SKIP**, **UNKNOWN**, and **REVIEW** are not successful validation states.
 - Live testing is restricted to systems owned by the project owner or explicitly authorized in writing.
-- No documentation authorizes active exploitation, production testing, or access to third-party systems.
-- Repository-level settings that cannot be verified by the automation must be checked in GitHub Settings.
+- No document authorizes active exploitation, production testing, or access to third-party systems.
+- Repository controls that automation cannot verify must be checked in GitHub Settings.
+- When behavior changes, update the relevant documentation in the same pull request.
 
-For contribution requirements, see [CONTRIBUTING.md](../CONTRIBUTING.md). For reporting vulnerabilities, see [SECURITY.md](../SECURITY.md).
+For contribution requirements, see [CONTRIBUTING.md](../CONTRIBUTING.md). For vulnerability reporting, see [SECURITY.md](../SECURITY.md).
 
-## Project phase notes
+## Phase index
 
-- [Phase 2](PHASE-2-SUPPLY-CHAIN-API-TESTING.md): supply-chain and API testing foundation.
-- [Phase 3](PHASE-3-RELEASE-GOVERNANCE.md): release governance controls.
+- [Phase 2](PHASE-2-SUPPLY-CHAIN-API-TESTING.md): SBOM, container security, and API contract testing.
+- [Phase 3](PHASE-3-RELEASE-GOVERNANCE.md): workflow policy and release governance.
 - [Phase 4](PHASE-4-SECURITY-FINDINGS.md): normalized findings and policy gates.
-- [Phase 5](PHASE-5-REPOSITORY-HARDENING.md): repository-level hardening and read-only settings audit.
-- [Phase 6 readiness](DAST-API-TESTING.md): existing passive DAST/API contract workflows and prerequisites for an authorized live run.
+- [Phase 5](PHASE-5-REPOSITORY-HARDENING.md): read-only repository hardening audit.
+- [Phase 6 readiness](PHASE-6-READINESS.md): planned DAST/API validation expansion; not represented as completed implementation.
 
 ## Repository root references
 
