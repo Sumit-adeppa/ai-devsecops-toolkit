@@ -8,6 +8,7 @@ on:
       - "scripts/audit-repository-hardening.py"
       - ".github/workflows/repository-hardening.yml"
       - "docs/PHASE-5-REPOSITORY-HARDENING.md"
+      - "tests/test_repository_hardening.py"
 
 permissions:
   contents: read
@@ -17,14 +18,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    name: Validate repository hardening code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Validate Python syntax
+        run: python -m py_compile scripts/audit-repository-hardening.py tests/test_repository_hardening.py
+
+      - name: Run repository hardening unit tests
+        run: python -m unittest discover -s tests -p 'test_repository_hardening.py' -v
+
   audit:
+    if: github.event_name == 'workflow_dispatch'
     name: Read-only repository settings audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       actions: read
-      administration: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -37,7 +57,7 @@ jobs:
       - name: Run repository settings audit
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ secrets.REPOSITORY_AUDIT_TOKEN || github.token }}
           AUDIT_OUTPUT: reports/phase-5-hardening.json
         run: python scripts/audit-repository-hardening.py
 
