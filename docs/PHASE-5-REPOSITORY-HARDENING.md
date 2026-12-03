@@ -19,7 +19,7 @@ Harden the private GitHub repository and establish a repeatable, read-only audit
 - **UNKNOWN**: GitHub did not expose the endpoint to the workflow token or the plan does not expose the feature. UNKNOWN is never a pass.
 - **ERROR**: unexpected API or network failure.
 
-The audit exits non-zero for FAIL and ERROR. UNKNOWN and REVIEW remain visible in the report so missing permissions cannot be mistaken for success.
+The audit exits non-zero for FAIL and ERROR. UNKNOWN and REVIEW remain visible in the report so missing permissions cannot be mistaken for success. Pull-request validation does not call the GitHub settings API and does not fail because a repository administrator has not yet configured branch rules.
 
 ## Required GitHub Settings for `main`
 
@@ -76,7 +76,7 @@ Open **Settings → Code security and analysis**:
 
 ## Run the audit
 
-The workflow **Repository Hardening Audit** can be started manually from Actions. It uses `GITHUB_TOKEN` with read-only permissions and uploads `phase-5-hardening-report`.
+The workflow **Repository Hardening Audit** has two paths: pull requests run syntax and unit tests only; manual dispatch runs the read-only settings audit and uploads `phase-5-hardening-report`. The audit uses `GITHUB_TOKEN` by default. To inspect administrative branch-protection details, add an optional repository Actions secret named `REPOSITORY_AUDIT_TOKEN` containing a fine-grained, read-only token with repository Administration read access. The token is only used by the manual-dispatch job, never by pull-request code.
 
 Local execution (requires a token with repository metadata read access; administrative settings may still return UNKNOWN):
 
