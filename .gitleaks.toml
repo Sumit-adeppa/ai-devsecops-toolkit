@@ -3,10 +3,13 @@ title = "AI DevSecOps Toolkit Gitleaks Configuration"
 [extend]
 useDefault = true
 
-# This exact historical commit contains a generic-api-key false positive in
-# ordinary architecture documentation. Scope the exception to that commit
-# and file only; later changes to the file remain fully scanned.
-[[allowlists]]
-description = "Historical architecture prose false positive"
+# Gitleaks 8.24.2 uses the singular [allowlist] table for its global
+# allowlist. The plural [[allowlists]] syntax was introduced in a later
+# release and is not compatible with the pinned scanner version.
+#
+# This excludes only the historical commit that introduced a generic-api-key
+# false positive in ordinary architecture documentation. All other commits
+# and all current/future content remain subject to secret scanning.
+[allowlist]
+description = "Historical architecture documentation false positive"
 commits = ["70a77790785f2285f75d904e4a8105ba52029875"]
-paths = ['''^docs/ARCHITECTURE\.md$''']
