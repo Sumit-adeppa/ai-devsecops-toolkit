@@ -16,6 +16,7 @@ models/
 # Tool output
 reports/
 artifacts/
+dist/
 *.sarif
 *.jsonl
 *.log
