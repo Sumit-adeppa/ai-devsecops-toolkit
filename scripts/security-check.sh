@@ -20,7 +20,7 @@ else
   echo "[SKIP] OSV dependency scan: no supported dependency manifests found."
 fi
 run_check "Trivy filesystem" trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 .
-run_check "Checkov IaC" checkov -d . --quiet --compact --soft-fail
+run_check "Checkov IaC" checkov -d . --quiet --compact
 if command -v zizmor >/dev/null 2>&1; then
   run_check "zizmor workflow audit" zizmor .github/workflows
 else
