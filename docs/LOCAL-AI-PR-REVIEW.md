@@ -1,6 +1,6 @@
 # Local AI Pull Request Review
 
-The optional AI review setup uses Ollama on the developer's own machine. It does not require a hosted model API key. Model quality and speed depend on available RAM/VRAM; select a model compatible with the machine.
+The optional AI review setup uses Ollama on your own machine. It does not require a hosted model API key. Model quality and speed depend on available RAM/VRAM; select a model compatible with your machine.
 
 ## Start Ollama
 
@@ -9,11 +9,11 @@ docker compose -f docker-compose.ai.yml up -d
 docker exec -it devsecops-ollama ollama pull qwen2.5-coder:7b
 ```
 
-Confirm the local endpoint responds at `http://localhost:11434`.
+The compose file configures an 8K token context window. Check that your hardware can support the selected model and context length. The local endpoint is bound to loopback at `http://localhost:11434`.
 
-## Install PR-Agent locally
+## Install and configure PR-Agent locally
 
-Use an isolated Python environment and install the PR-Agent release you have reviewed. Configure the local PR-Agent using `config/.pr_agent.toml`. Set `GITHUB_TOKEN` in the current shell with only the permissions required to read the target repository and publish PR comments. Do not put the token in the config file.
+Use an isolated Python environment and install a reviewed PR-Agent release. Configure it with `config/.pr_agent.toml`. Set `GITHUB_TOKEN` in the current shell with only the permissions required to read the target repository and publish PR comments. Do not put the token in the config file.
 
 Example PowerShell session:
 
