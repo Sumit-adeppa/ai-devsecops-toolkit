@@ -162,7 +162,7 @@ jobs:
         shell: bash
         run: |
           if find . -type f \( -name '*.tf' -o -name '*.yaml' -o -name '*.yml' -o -name 'Dockerfile*' -o -name 'docker-compose*.yml' \) -not -path './.git/*' | grep -q .; then
-            checkov -d . --quiet --compact -o json --output-file-path reports/raw/checkov.json --soft-fail
+            checkov -d . -o json --soft-fail > reports/raw/checkov.json
           else
             printf '{"results":{"failed_checks":[]}}\n' > reports/raw/checkov.json
             echo "No supported IaC files found; emitted an empty Checkov report."
