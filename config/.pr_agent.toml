@@ -1,0 +1,15 @@
+[config]
+model = "ollama/qwen2.5-coder:7b"
+fallback_models = []
+git_provider = "github"
+publish_output = true
+verbosity = 2
+use_repo_settings_file = true
+custom_model_max_tokens = 8192
+
+[ollama]
+api_base = "http://localhost:11434"
+
+[github]
+# Set GITHUB_TOKEN in the local shell. Never commit it.
+# PR-Agent requires an authenticated GitHub token with least-privilege PR read/write permissions.
