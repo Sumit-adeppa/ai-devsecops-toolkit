@@ -65,7 +65,7 @@ jobs:
       - name: Scan source and lockfiles when manifests exist
         shell: bash
         run: |
-          if find . -type f \\( -name 'go.mod' -o -name 'package-lock.json' -o -name 'npm-shrinkwrap.json' -o -name 'yarn.lock' -o -name 'pnpm-lock.yaml' -o -name 'pom.xml' -o -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'requirements.txt' -o -name 'poetry.lock' -o -name 'Pipfile.lock' -o -name 'Cargo.lock' \\) -not -path './.git/*' | grep -q .; then
+          if find . -type f \( -name 'go.mod' -o -name 'package-lock.json' -o -name 'npm-shrinkwrap.json' -o -name 'yarn.lock' -o -name 'pnpm-lock.yaml' -o -name 'pom.xml' -o -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'requirements.txt' -o -name 'poetry.lock' -o -name 'Pipfile.lock' -o -name 'Cargo.lock' \) -not -path './.git/*' | grep -q .; then
             osv-scanner scan source -r .
           else
             echo "No supported dependency manifests found; skipping OSV scan."
