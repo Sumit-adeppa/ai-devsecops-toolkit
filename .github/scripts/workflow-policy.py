@@ -61,7 +61,7 @@ def validate_workflow(path, content):
         if not re.search(r"(?m)^[ ]{4}timeout-minutes:[ ]*[1-9][0-9]*[ ]*$", block):
             report(path, f"job '{name}' must set its own timeout-minutes value.")
         for step in checkout_steps(block):
-            if not re.search(r"(?m)^[ ]{8}persist-credentials:[ ]*false[ ]*$", step):
+            if not re.search(r"(?m)^[ ]{10}persist-credentials:[ ]*false[ ]*$", step):
                 report(path, f"job '{name}' has a checkout step without persist-credentials: false.")
 
     for number, line in enumerate(content.splitlines(), 1):
