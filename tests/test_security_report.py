@@ -155,6 +155,20 @@ class SecurityReportTests(unittest.TestCase):
         self.assertEqual(severity("UNRECOGNIZED"), "HIGH")
         self.assertEqual(severity(None), "HIGH")
 
+    def test_trivy_metadata_only_report_is_valid_empty_scan(self):
+        self.write_report("trivy", {
+            "SchemaVersion": 2,
+            "Trivy": {"Version": "0.77.0"},
+            "ReportID": "test-report-id",
+            "ArtifactType": "repository",
+            "ArtifactName": "/work",
+            "Metadata": {"RepoURL": "https://github.com/example/repo", "Commit": "0" * 40},
+        })
+        report, status = build_report(self.inputs, self.policy, False)
+        self.assertEqual(status, 0)
+        self.assertEqual(report["scanner_status"]["trivy"]["status"], "ok")
+        self.assertEqual(report["summary"]["blocking_findings"], 0)
+
     def test_checkov_list_schema_is_parsed(self):
         self.write_report("checkov", [{
             "results": {"failed_checks": [{
