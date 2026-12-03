@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
-ACTION_REF = re.compile(r'^\s*uses:\s*[^\s]+@([0-9a-fA-F]{40})\s*(?:#.*)?$')
+ACTION_REF = re.compile(r'^\s*(?:-\s*)?uses:\s*[^\s]+@([0-9a-fA-F]{40})\s*(?:#.*)?$')
 ERRORS = []
 
 def report(path, message):
@@ -26,10 +26,10 @@ def main():
         if not re.search(r'^\s*timeout-minutes:\s*[1-9][0-9]*\s*$', content, re.MULTILINE):
             report(path, 'set an explicit timeout-minutes value.')
         for number, line in enumerate(content.splitlines(), 1):
-            if re.match(r'^\s*uses:\s*', line):
+            if re.match(r'^\s*(?:-\s*)?uses:\s*', line):
                 if not ACTION_REF.match(line):
                     ERRORS.append(f'{path.relative_to(ROOT)}:{number}: pin every action to a full 40-character commit SHA.')
-        if re.search(r'^\s*uses:\s*actions/checkout@', content, re.MULTILINE):
+        if re.search(r'^\s*(?:-\s*)?uses:\s*actions/checkout@', content, re.MULTILINE):
             if not re.search(r'^\s*persist-credentials:\s*false\s*$', content, re.MULTILINE):
                 report(path, 'checkout must set persist-credentials: false.')
     if ERRORS:
