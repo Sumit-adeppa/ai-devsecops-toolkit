@@ -8,7 +8,10 @@
 | Trivy | Filesystem vulnerabilities, secrets, and misconfiguration | HIGH/CRITICAL findings fail the job |
 | Checkov | IaC and container configuration | Runs when IaC-like files exist; currently soft-fail for initial adoption |
 | zizmor | GitHub Actions workflow security | Audits workflow files |
-| OWASP ZAP | DAST | Manual, passive baseline only, exact allowlisted origin |\n| Syft | SBOM | CycloneDX JSON repository and container-image inventory artifacts |\n| Trivy image | Container security | HIGH/CRITICAL vulnerability and secret scan for root Dockerfile builds |\n| Schemathesis | API contract testing | Manual, allowlist-gated, GET-only, rate-limited OpenAPI checks |
+| OWASP ZAP | DAST | Manual, passive baseline only, exact allowlisted origin |
+| Syft | SBOM | CycloneDX JSON repository and container-image inventory artifacts |
+| Trivy image | Container security | HIGH/CRITICAL vulnerability and secret scan for root Dockerfile builds |
+| Schemathesis | API contract testing | Manual, allowlist-gated, GET-only, rate-limited OpenAPI checks |
 
 ## Local execution
 
@@ -26,4 +29,10 @@ A missing scanner is reported as SKIP, not PASS. The CI workflow installs its sc
 - Checkov is initially soft-fail to support gradual adoption; review its findings and tighten policy after establishing a baseline.
 - DAST passive baseline does not replace authenticated testing, manual penetration testing, or an approved active test plan.
 - Nuclei, authenticated DAST, and active penetration testing are not enabled in the current workflows.
-\n## Supply-chain and API checks\n\n- `sbom.yml` creates a CycloneDX JSON SBOM and uploads it as a 14-day artifact.\n- `container-security.yml` builds and scans only when a root-level Dockerfile exists; absence of a Dockerfile is reported as not applicable.\n- `api-contract-test.yml` is manually dispatched, requires an allowlisted origin and an in-repository OpenAPI schema, and uses GET-only operations with one worker and a low request rate.\n- See [Phase 2 documentation](PHASE-2-SUPPLY-CHAIN-API-TESTING.md) for authorization and safety boundaries.\n
+
+## Supply-chain and API checks
+
+- `sbom.yml` creates a CycloneDX JSON SBOM and uploads it as a 14-day artifact.
+- `container-security.yml` builds and scans only when a root-level Dockerfile exists; absence of a Dockerfile is reported as not applicable.
+- `api-contract-test.yml` is manually dispatched, requires an allowlisted origin and an in-repository OpenAPI schema, and uses GET-only operations with one worker and a low request rate.
+- See [Phase 2 documentation](PHASE-2-SUPPLY-CHAIN-API-TESTING.md) for authorization and safety boundaries.
