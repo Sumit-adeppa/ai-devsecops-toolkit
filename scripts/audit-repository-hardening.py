@@ -2,50 +2,68 @@
 """Read-only GitHub repository hardening audit using the Python standard library."""
 from __future__ import annotations
 
+import http.client
 import json
 import os
+import re
 import sys
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
-API = "https://api.github.com"
+API_HOST = "api.github.com"
 REPO = os.environ.get("GITHUB_REPOSITORY", "").strip()
 TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 OUTPUT = Path(os.environ.get("AUDIT_OUTPUT", "reports/phase-5-hardening.json"))
+REPO_PATTERN = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\\Z")
 
 
 class GitHubAPI:
+    """Minimal HTTPS client pinned to api.github.com (no caller-controlled host)."""
+
     def get(self, path: str):
-        request = urllib.request.Request(
-            API + path,
-            headers={
-                "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
-                **({"Authorization": f"Bearer {TOKEN}"} if TOKEN else {}),
-            },
-        )
+        if not path.startswith(f"/repos/{REPO}/") or any(char in path for char in "\\r\\n"):
+            return 0, {"message": "Rejected invalid GitHub API path"}
+
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "repository-hardening-audit",
+        }
+        if TOKEN:
+            headers["Authorization"] = f"Bearer {TOKEN}"
+
+        connection = http.client.HTTPSConnection(API_HOST, timeout=20)
         try:
-            with urllib.request.urlopen(request, timeout=20) as response:
-                raw = response.read().decode("utf-8")
-                return response.status, json.loads(raw) if raw else {"enabled": True}
-        except urllib.error.HTTPError as exc:
-            try:
-                detail = json.loads(exc.read().decode("utf-8"))
-            except Exception:
-                detail = {}
-            return exc.code, detail
-        except (urllib.error.URLError, TimeoutError) as exc:
+            connection.request("GET", path, headers=headers)
+            response = connection.getresponse()
+            raw = response.read().decode("utf-8")
+            if not raw:
+                payload = {}
+            else:
+                try:
+                    payload = json.loads(raw)
+                except json.JSONDecodeError:
+                    return response.status, {"message": "GitHub returned a non-JSON response"}
+            return response.status, payload
+        except (OSError, http.client.HTTPException, TimeoutError) as exc:
             return 0, {"message": str(exc)}
+        finally:
+            connection.close()
 
 
 def state_from_response(status: int, data):
     if status in (200, 204):
         return "available", data
     if status in (401, 403, 404):
-        return "unknown", {"http_status": status, "message": data.get("message", "Access unavailable")}
-    return "error", {"http_status": status, "message": data.get("message", "Unexpected API response")}
+        return "unknown", {
+            "http_status": status,
+            "message": data.get("message", "Access unavailable"),
+        }
+    return "error", {
+        "http_status": status,
+        "message": data.get("message", "Unexpected API response"),
+    }
 
 
 def check(name, status, data, evaluator):
@@ -107,8 +125,8 @@ def add_security_feature_checks(checks, security):
 
 
 def main():
-    if not REPO or "/" not in REPO:
-        print("GITHUB_REPOSITORY must be set as owner/name.", file=sys.stderr)
+    if not REPO_PATTERN.fullmatch(REPO):
+        print("GITHUB_REPOSITORY must be a valid owner/name value.", file=sys.stderr)
         return 2
 
     api = GitHubAPI()
@@ -142,17 +160,25 @@ def main():
         },
     ])
 
-    status, branch = api.get(f"/repos/{REPO}/branches/{default_branch}")
-    checks.append(check(
-        "Default branch protection",
-        status,
-        branch,
-        lambda data: ("PASS" if data.get("protected") is True else "FAIL",
-                      {"protected": data.get("protected"), "branch": default_branch}),
-    ))
+    if default_branch:
+        encoded_branch = quote(default_branch, safe="")
+        status, branch = api.get(f"/repos/{REPO}/branches/{encoded_branch}")
+        checks.append(check(
+            "Default branch protection",
+            status,
+            branch,
+            lambda data: ("PASS" if data.get("protected") is True else "FAIL",
+                          {"protected": data.get("protected"), "branch": default_branch}),
+        ))
 
-    status, protection = api.get(f"/repos/{REPO}/branches/{default_branch}/protection")
-    checks.append(check("Branch protection policy details", status, protection, evaluate_protection))
+        status, protection = api.get(f"/repos/{REPO}/branches/{encoded_branch}/protection")
+        checks.append(check("Branch protection policy details", status, protection, evaluate_protection))
+    else:
+        checks.append({
+            "control": "Default branch protection",
+            "status": "ERROR",
+            "details": {"message": "Repository metadata did not include a default branch."},
+        })
 
     status, workflow_permissions = api.get(f"/repos/{REPO}/actions/permissions/workflow")
     checks.append(check(
@@ -210,10 +236,10 @@ def main():
         "interpretation": "UNKNOWN means the API did not expose the setting; verify it in GitHub Settings. It is not a pass.",
     }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    OUTPUT.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
     for item in checks:
         print(f'{item["status"]:7} {item["control"]}: {item["details"]}')
-    print(f"\nReport written to {OUTPUT}")
+    print(f"\\nReport written to {OUTPUT}")
     return 1 if summary["FAIL"] or summary["ERROR"] else 0
 
 
