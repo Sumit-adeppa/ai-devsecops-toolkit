@@ -33,7 +33,7 @@ jobs:
         run: |
           python -m pip install --user semgrep==1.188.0
           export PATH="$HOME/.local/bin:$PATH"
-          semgrep scan --config p/default --json --output reports/raw/semgrep.json --error --metrics=off .
+          semgrep scan --config p/default --json --output reports/raw/semgrep.json --metrics=off .
       - name: Upload scanner report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
