@@ -30,7 +30,7 @@ flowchart TD
 
 - **GitHub Actions:** workflows in `.github/workflows/` run on GitHub-hosted Ubuntu runners.
 - **Local scripts:** PowerShell and shell launchers, report normalization, repository audit, and SBOM generation.
-- **Configuration:** scanner policy, DAST/API target allowlist, Gitleaks/Semgrep configuration, and local PR-Agent configuration.
+- **Configuration:** scanner policy, approved dynamic-test origins, scanner configuration, and local PR-Agent configuration.
 - **Artifacts:** scanner reports, consolidated summaries, SBOMs, and hardening audit reports. Treat them as potentially sensitive inventory/security metadata.
 
 ## Security workflow data flow
