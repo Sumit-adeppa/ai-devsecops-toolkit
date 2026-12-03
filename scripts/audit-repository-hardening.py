@@ -201,8 +201,10 @@ def main():
         status,
         actions_permissions,
         lambda data: (
-            "REVIEW" if data.get("enabled") is False else "PASS",
-            {"enabled": data.get("enabled"), "allowed_actions": data.get("allowed_actions")},
+            "PASS" if data.get("enabled") is True and data.get("allowed_actions") in {"selected", "local_only"}
+            else "REVIEW",
+            {"enabled": data.get("enabled"), "allowed_actions": data.get("allowed_actions"),
+             "expected_allowed_actions": ["selected", "local_only"]},
         ),
     ))
 
@@ -240,7 +242,8 @@ def main():
     for item in checks:
         print(f'{item["status"]:7} {item["control"]}: {item["details"]}')
     print(f"\nReport written to {OUTPUT}")
-    return 1 if summary["FAIL"] or summary["ERROR"] else 0
+    unresolved = summary["FAIL"] + summary["REVIEW"] + summary["UNKNOWN"] + summary["ERROR"]
+    return 1 if unresolved else 0
 
 
 if __name__ == "__main__":
