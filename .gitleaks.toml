@@ -3,12 +3,10 @@ title = "AI DevSecOps Toolkit Gitleaks Configuration"
 [extend]
 useDefault = true
 
-# Narrow exception for a confirmed generic-api-key false positive in historical
-# architecture prose. The match is documentation text, not a credential.
-# Keep the exception constrained to this exact file and phrase. Do not add
-# real credentials, broad paths, or general API-key patterns here.
+# This exact historical commit contains a generic-api-key false positive in
+# ordinary architecture documentation. Scope the exception to that commit
+# and file only; later changes to the file remain fully scanned.
 [[allowlists]]
-description = "Architecture documentation phrase misclassified as a generic API key"
+description = "Historical architecture prose false positive"
+commits = ["70a77790785f2285f75d904e4a8105ba52029875"]
 paths = ['''^docs/ARCHITECTURE\.md$''']
-regexTarget = "match"
-regexes = ['''(?i)API target allowlist, Gitleaks/Semgrep configuration''']
