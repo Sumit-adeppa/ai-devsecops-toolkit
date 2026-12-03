@@ -13,6 +13,7 @@ This directory is the documentation hub for **AI DevSecOps Toolkit**. It describ
 | [Security operations](SECURITY-OPERATIONS.md) | Scanner execution, consolidated findings, exceptions, SBOMs, and repository hardening |
 | [DAST and API testing](DAST-API-TESTING.md) | Authorization, exact-origin allowlisting, ZAP baseline, and Schemathesis |
 | [Troubleshooting](TROUBLESHOOTING.md) | Common failures, diagnostics, and safe recovery steps |
+| [Configuration reference](CONFIGURATION.md) | Security policy, allowlist, scanner settings, and safe configuration changes |
 
 ## Existing specialist guides
 
