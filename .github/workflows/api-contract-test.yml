@@ -1,0 +1,96 @@
+name: Authorized API Contract Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Exact API origin listed in .security/allowed-targets.txt
+        required: true
+        type: string
+      schema_path:
+        description: Repository-relative OpenAPI schema path (JSON/YAML)
+        required: true
+        default: openapi.yaml
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  schemathesis:
+    name: Read-only OpenAPI contract test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Validate target and schema path
+        env:
+          TARGET: ${{ inputs.target }}
+          SCHEMA_PATH: ${{ inputs.schema_path }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.parse import urlparse
+
+          target = os.environ["TARGET"].strip().rstrip("/")
+          parsed = urlparse(target)
+          if (parsed.scheme not in {"http", "https"} or not parsed.netloc
+              or parsed.path not in {"", "/"} or parsed.query or parsed.fragment
+              or parsed.username or parsed.password):
+              raise SystemExit("Target must be an exact HTTP(S) origin without credentials, path, query, or fragment.")
+
+          allowed = []
+          with open(".security/allowed-targets.txt", encoding="utf-8") as f:
+              for line in f:
+                  line = line.strip()
+                  if line and not line.startswith("#"):
+                      allowed.append(line.rstrip("/"))
+          if target not in allowed:
+              raise SystemExit("Target is not in .security/allowed-targets.txt. Obtain authorization before adding it.")
+
+          raw = os.environ["SCHEMA_PATH"].strip()
+          if not raw or raw.startswith(("/", "\\")) or ".." in Path(raw).parts:
+              raise SystemExit("Schema path must be a repository-relative path without parent traversal.")
+          schema = (Path.cwd() / raw).resolve()
+          root = Path.cwd().resolve()
+          if root not in schema.parents or not schema.is_file():
+              raise SystemExit("OpenAPI schema must be an existing file inside the checked-out repository.")
+          if schema.suffix.lower() not in {".json", ".yaml", ".yml"}:
+              raise SystemExit("Schema must be JSON or YAML.")
+          print(f"Authorized origin: {parsed.scheme}://{parsed.netloc}")
+          print(f"Schema file: {schema.relative_to(root)}")
+          PY
+
+      - name: Install pinned Schemathesis
+        run: python -m pip install --disable-pip-version-check schemathesis==4.34.4
+
+      - name: Run rate-limited GET-only contract checks
+        env:
+          TARGET: ${{ inputs.target }}
+          SCHEMA_PATH: ${{ inputs.schema_path }}
+        run: |
+          mkdir -p reports
+          st run "$SCHEMA_PATH" \
+            --origin "$TARGET" \
+            --include-method GET \
+            --phases examples,coverage \
+            --max-examples 10 \
+            --max-time 60 \
+            --workers 1 \
+            --rate-limit 2/s \
+            --report junit \
+            --report-junit-path reports/schemathesis-junit.xml
+
+      - name: Upload API contract test report
+        if: always() && hashFiles('reports/schemathesis-junit.xml') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: schemathesis-junit-${{ github.run_id }}
+          path: reports/schemathesis-junit.xml
+          if-no-files-found: warn
+          retention-days: 14

@@ -26,8 +26,11 @@ A private-repository-first, local-AI-oriented toolkit for repeatable CI, applica
 | GitHub Actions audit | zizmor | Audits workflow files |
 | DAST | OWASP ZAP | Manual workflow, passive baseline, exact-origin allowlist |
 | Local AI PR assistance | Ollama + PR-Agent | Example local configuration; human-in-the-loop only |
+| SBOM | Anchore Syft | CycloneDX JSON repository SBOM uploaded as an artifact |
+| Container security | Trivy + Syft | Builds root Dockerfile when present, scans image, and emits image SBOM |
+| API contract testing | Schemathesis | Manual, allowlist-gated, GET-only, rate-limited OpenAPI checks |
 
-**Not yet enabled as automated checks:** Nuclei, Schemathesis, CycloneDX SBOM generation, authenticated DAST, and active penetration testing. These are extension points, not completed capabilities.
+**Not enabled:** Nuclei, authenticated DAST, and active penetration testing. These require separate scope, authorization, and an approved test plan.
 
 ## Repository layout
 
@@ -37,6 +40,9 @@ A private-repository-first, local-AI-oriented toolkit for repeatable CI, applica
     ci.yml
     security.yml
     dast-baseline.yml
+    sbom.yml
+    container-security.yml
+    api-contract-test.yml
   pull_request_template.md
 .security/
   allowed-targets.txt
@@ -93,7 +99,19 @@ The scripts report missing tools as `SKIP`. Install skipped tools before treatin
 
 The workflow runs the OWASP ZAP baseline/passive scan. It does not run an active attack scan. Do not add production or third-party targets without explicit authorization.
 
-### 4. Optional local AI PR review
+### 4. Generate a CycloneDX SBOM
+
+Run `bash scripts/generate-sbom.sh` on Linux/macOS or `./scripts/generate-sbom.ps1` in PowerShell. The output is `reports/sbom.cdx.json`. The `Software Bill of Materials` workflow also generates and uploads an SBOM artifact on pushes and pull requests.
+
+### 5. Run container scanning
+
+The `Container Security` workflow builds and scans a root-level `Dockerfile` when one exists. It does not push images to a registry. If no root Dockerfile is present, the job reports that the scan is not applicable.
+
+### 6. Run authorized API contract checks
+
+The manual `Authorized API Contract Test` workflow requires an exact allowlisted API origin and an OpenAPI JSON/YAML file committed in the repository. It runs GET-only checks with a single worker, low request rate, and a bounded time budget. Obtain written authorization and use a staging environment with synthetic data. See [Phase 2 documentation](docs/PHASE-2-SUPPLY-CHAIN-API-TESTING.md).
+
+### 7. Optional local AI PR review
 
 See [Local AI PR Review](docs/LOCAL-AI-PR-REVIEW.md). The example uses Ollama on loopback and a local PR-Agent configuration. Hardware suitability is machine-dependent. Never expose the Ollama endpoint publicly or give an AI agent unattended write/merge permissions.
 
@@ -119,6 +137,9 @@ The repository automation cannot verify every account-level setting. Check them 
 - Scanner coverage depends on supported file formats, manifests, rules, and versions.
 - Checkov is currently soft-fail to support initial adoption; review findings and tighten policy after a baseline is established.
 - ZAP baseline is passive and unauthenticated in this implementation. It is not a complete penetration test.
+- Schemathesis is manual and GET-only by default. GET requests can still trigger side effects in a misdesigned API.
+- Container scanning only runs for a root-level Dockerfile; monorepos need an explicit reviewed build matrix.
+- SBOM artifacts are retained for 14 days and should be treated as potentially sensitive inventory data.
 - The current CI detects root-level project manifests. Monorepos with nested manifests may need dedicated matrix jobs.
 - GitHub plan and repository settings can affect availability of native security features.
 - The local AI model setting is a starting point. Select a model appropriate for your system memory and performance.

@@ -1,0 +1,58 @@
+name: Software Bill of Materials
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**", "chore/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sbom-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-sbom:
+    name: Generate CycloneDX SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Generate repository SBOM with Syft
+        run: |
+          mkdir -p reports
+          docker run --rm \
+            -v "$PWD:/src" \
+            anchore/syft:v1.54.1 \
+            scan dir:/src \
+            --exclude ./reports/** \
+            -o cyclonedx-json=/src/reports/sbom.cdx.json
+
+      - name: Validate CycloneDX output
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("reports/sbom.cdx.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          if data.get("bomFormat") != "CycloneDX":
+              raise SystemExit("Generated SBOM is not CycloneDX format.")
+          if not isinstance(data.get("components", []), list):
+              raise SystemExit("CycloneDX components field is invalid.")
+          print(f"Validated CycloneDX SBOM with {len(data.get('components', []))} components.")
+          PY
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cyclonedx-sbom-${{ github.sha }}
+          path: reports/sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 14
