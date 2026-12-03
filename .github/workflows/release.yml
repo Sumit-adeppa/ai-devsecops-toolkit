@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package-release:
+    name: Verify tag and package release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify release tag is on main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Refusing release: tag commit is not reachable from origin/main."
+            exit 1
+          fi
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag must follow vMAJOR.MINOR.PATCH, optionally with a prerelease suffix."
+            exit 1
+          fi
+
+      - name: Create source archive and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git archive --format=tar.gz --prefix="ai-devsecops-toolkit-${GITHUB_REF_NAME}/" "$GITHUB_SHA" > "dist/ai-devsecops-toolkit-${GITHUB_REF_NAME}.tar.gz"
+          cd dist
+          sha256sum "ai-devsecops-toolkit-${GITHUB_REF_NAME}.tar.gz" > SHA256SUMS
+          cd ..
+
+      - name: Generate CycloneDX release SBOM
+        run: |
+          docker run --rm -v "$PWD:/src" anchore/syft:v1.54.1 scan "dir:/src" --exclude ./dist/** -o cyclonedx-json=/src/dist/sbom.cdx.json
+
+      - name: Validate release SBOM
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          sbom = json.loads(Path('dist/sbom.cdx.json').read_text(encoding='utf-8'))
+          assert sbom.get('bomFormat') == 'CycloneDX', 'Expected CycloneDX SBOM'
+          assert isinstance(sbom.get('components', []), list), 'Invalid components field'
+          print(f"Validated release SBOM: {len(sbom.get('components', []))} components")
+          PY
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "${GITHUB_REF_NAME}"
+          fi
