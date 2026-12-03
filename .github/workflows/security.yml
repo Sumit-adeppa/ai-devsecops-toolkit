@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - name: Install and scan
         run: |
-          python -m pip install --user semgrep
+          python -m pip install --user semgrep==1.188.0
           export PATH="$HOME/.local/bin:$PATH"
           semgrep scan --config p/default --error --metrics=off .
 
@@ -62,8 +62,14 @@ jobs:
           version=v2.0.2
           curl --fail --silent --show-error --location "https://github.com/google/osv-scanner/releases/download/${version}/osv-scanner_linux_amd64" -o /tmp/osv-scanner
           sudo install /tmp/osv-scanner /usr/local/bin/osv-scanner
-      - name: Scan source and lockfiles
-        run: osv-scanner scan source -r .
+      - name: Scan source and lockfiles when manifests exist
+        shell: bash
+        run: |
+          if find . -type f \\( -name 'go.mod' -o -name 'package-lock.json' -o -name 'npm-shrinkwrap.json' -o -name 'yarn.lock' -o -name 'pnpm-lock.yaml' -o -name 'pom.xml' -o -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'requirements.txt' -o -name 'poetry.lock' -o -name 'Pipfile.lock' -o -name 'Cargo.lock' \\) -not -path './.git/*' | grep -q .; then
+            osv-scanner scan source -r .
+          else
+            echo "No supported dependency manifests found; skipping OSV scan."
+          fi
 
   trivy:
     name: Filesystem and misconfiguration - Trivy
@@ -73,14 +79,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Install Trivy
-        run: |
-          version=0.59.1
-          curl --fail --silent --show-error --location "https://github.com/aquasecurity/trivy/releases/download/v${version}/trivy_${version}_Linux-64bit.tar.gz" -o /tmp/trivy.tar.gz
-          tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
-          sudo install /tmp/trivy /usr/local/bin/trivy
-      - name: Scan filesystem
-        run: trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 .
+      - name: Scan filesystem with pinned Trivy container
+        run: docker run --rm -v "$PWD:/work" aquasec/trivy:0.77.0 fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 /work
 
   checkov:
     name: Infrastructure as code - Checkov
@@ -111,8 +111,9 @@ jobs:
           persist-credentials: false
       - name: Install zizmor
         run: |
-          version=1.6.0
-          curl --fail --silent --show-error --location "https://github.com/zizmorcore/zizmor/releases/download/v${version}/zizmor-x86_64-unknown-linux-gnu" -o /tmp/zizmor
+          version=1.33.1
+          curl --fail --silent --show-error --location "https://github.com/zizmorcore/zizmor/releases/download/v${version}/zizmor-x86_64-unknown-linux-gnu.tar.gz" -o /tmp/zizmor.tar.gz
+          tar -xzf /tmp/zizmor.tar.gz -C /tmp
           sudo install /tmp/zizmor /usr/local/bin/zizmor
       - name: Audit workflows
         run: zizmor .github/workflows
