@@ -31,6 +31,8 @@ A private-repository-first, local-AI-oriented toolkit for repeatable CI, applica
 | API contract testing | Schemathesis | Manual, allowlist-gated, GET-only, rate-limited OpenAPI checks |
 | Workflow policy | Python policy script | Checks explicit permissions, timeouts, SHA-pinned Actions, checkout credential persistence, and prohibited trigger usage |
 | Release integrity | GitHub Actions + Syft | Main-branch tag verification, source archive, SHA-256 manifest, and CycloneDX SBOM |
+| Workflow policy | Python policy script | Checks explicit permissions, timeouts, SHA-pinned Actions, checkout credential persistence, and prohibited trigger usage |
+| Release integrity | GitHub Actions + Syft | Main-branch tag verification, source archive, SHA-256 manifest, and CycloneDX SBOM |
 
 **Not enabled:** Nuclei, authenticated DAST, and active penetration testing. These require separate scope, authorization, and an approved test plan.
 
@@ -142,6 +144,7 @@ Configure these settings in repository settings after reviewing team requirement
 - [ ] Review Actions permissions; keep workflow token read-only by default.
 - [ ] Pin third-party Actions to reviewed full commit SHAs and update them through reviewed dependency updates.
 - [ ] Restrict who can create version tags and publish releases.
+- [ ] Restrict who can create version tags and publish releases.
 
 The repository automation cannot verify every account-level setting. Check them directly in GitHub.
 
@@ -157,6 +160,7 @@ The repository automation cannot verify every account-level setting. Check them 
 - The current CI detects root-level project manifests. Monorepos with nested manifests may need dedicated matrix jobs.
 - GitHub plan and repository settings can affect availability of native security features.
 - The local AI model setting is a starting point. Select a model appropriate for your system memory and performance.
+- Release checksums detect asset changes relative to the manifest but do not authenticate the publisher.
 - Release checksums detect asset changes relative to the manifest but do not authenticate the publisher. The current private-repository plan does not provide the configured GitHub artifact-attestation feature.
 
 ## Security reporting
