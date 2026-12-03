@@ -1,0 +1,10 @@
+# Generated and vendored content
+**/node_modules/
+**/vendor/
+**/target/
+**/build/
+**/dist/
+**/.venv/
+**/venv/
+**/coverage/
+**/reports/
