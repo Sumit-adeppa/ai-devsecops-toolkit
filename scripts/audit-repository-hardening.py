@@ -2,7 +2,8 @@
 """Read-only GitHub repository hardening audit using the Python standard library."""
 from __future__ import annotations
 
-import http.client
+import urllib.error
+import urllib.request
 import json
 import os
 import re
@@ -33,25 +34,28 @@ class GitHubAPI:
         if TOKEN:
             headers["Authorization"] = f"Bearer {TOKEN}"
 
-        # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
-        # The host is a fixed GitHub API constant; path validation above rejects caller-controlled hosts.
-        connection = http.client.HTTPSConnection(API_HOST, timeout=20)
+        request = urllib.request.Request(
+            f"https://{API_HOST}{path}",
+            headers=headers,
+            method="GET",
+        )
         try:
-            connection.request("GET", path, headers=headers)
-            response = connection.getresponse()
-            raw = response.read().decode("utf-8")
-            if not raw:
-                payload = {}
-            else:
-                try:
-                    payload = json.loads(raw)
-                except json.JSONDecodeError:
-                    return response.status, {"message": "GitHub returned a non-JSON response"}
-            return response.status, payload
-        except (OSError, http.client.HTTPException, TimeoutError) as exc:
+            try:
+                response = urllib.request.urlopen(request, timeout=20)
+            except urllib.error.HTTPError as exc:
+                response = exc
+            with response:
+                raw = response.read().decode("utf-8")
+                if not raw:
+                    payload = {}
+                else:
+                    try:
+                        payload = json.loads(raw)
+                    except json.JSONDecodeError:
+                        return response.status, {"message": "GitHub returned a non-JSON response"}
+                return response.status, payload
+        except (OSError, urllib.error.URLError, TimeoutError) as exc:
             return 0, {"message": str(exc)}
-        finally:
-            connection.close()
 
 
 def state_from_response(status: int, data):
