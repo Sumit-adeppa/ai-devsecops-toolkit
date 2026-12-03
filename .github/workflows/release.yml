@@ -45,12 +45,11 @@ jobs:
           mkdir -p dist
           git archive --format=tar.gz --prefix="ai-devsecops-toolkit-${GITHUB_REF_NAME}/" "$GITHUB_SHA" > "dist/ai-devsecops-toolkit-${GITHUB_REF_NAME}.tar.gz"
           cd dist
-          sha256sum "ai-devsecops-toolkit-${GITHUB_REF_NAME}.tar.gz" > SHA256SUMS
           cd ..
 
       - name: Generate CycloneDX release SBOM
         run: |
-          docker run --rm -v "$PWD:/src" anchore/syft:v1.54.1 scan "dir:/src" --exclude ./dist/** -o cyclonedx-json=/src/dist/sbom.cdx.json
+          docker run --rm -v "$PWD:/src" anchore/syft:v1.54.1 scan "dir:/src" --exclude './.git/**' --exclude './dist/**' -o cyclonedx-json=/src/dist/sbom.cdx.json
 
       - name: Validate release SBOM
         run: |
@@ -62,6 +61,13 @@ jobs:
           assert isinstance(sbom.get('components', []), list), 'Invalid components field'
           print(f"Validated release SBOM: {len(sbom.get('components', []))} components")
           PY
+
+      - name: Generate release checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum "ai-devsecops-toolkit-${GITHUB_REF_NAME}.tar.gz" sbom.cdx.json > SHA256SUMS
 
       - name: Create or update GitHub release
         env:
