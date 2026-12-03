@@ -10,8 +10,15 @@ ACTION_REF = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s]+)@([0-9a-fA-F]{40})\s*(?:#
 ERRORS = []
 
 
+def display_path(path):
+    try:
+        return path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
 def report(path, message):
-    ERRORS.append(f"{path.relative_to(ROOT)}: {message}")
+    ERRORS.append(f"{display_path(path)}: {message}")
 
 
 def job_blocks(content):
@@ -71,7 +78,7 @@ def validate_workflow(path, content):
         action = ACTION_REF.match(line)
         if not action:
             ERRORS.append(
-                f"{path.relative_to(ROOT)}:{number}: pin every external action to a full 40-character commit SHA."
+                f"{display_path(path)}:{number}: pin every external action to a full 40-character commit SHA."
             )
             continue
         # Docker actions use a different immutable reference format and are not
