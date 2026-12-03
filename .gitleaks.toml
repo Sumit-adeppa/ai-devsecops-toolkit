@@ -3,5 +3,12 @@ title = "AI DevSecOps Toolkit Gitleaks Configuration"
 [extend]
 useDefault = true
 
-# Add narrow, reviewed allowlists only when a finding is a confirmed false positive.
-# Never allowlist a real credential or an entire directory containing secrets.
+# Narrow exception for a confirmed generic-api-key false positive in historical
+# architecture prose. The match is documentation text, not a credential.
+# Keep the exception constrained to this exact file and phrase. Do not add
+# real credentials, broad paths, or general API-key patterns here.
+[[allowlists]]
+description = "Architecture documentation phrase misclassified as a generic API key"
+paths = ['''^docs/ARCHITECTURE\.md$''']
+regexTarget = "match"
+regexes = ['''(?i)API target allowlist, Gitleaks/Semgrep configuration''']
