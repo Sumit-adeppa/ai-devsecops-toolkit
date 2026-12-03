@@ -38,7 +38,12 @@ def normalize_path(value: Any) -> str:
         try:
             raw = path.resolve().relative_to(Path.cwd().resolve()).as_posix()
         except (OSError, ValueError):
-            raw = path.as_posix()
+            # OSV runs on a different Actions runner than the aggregation job.
+            # Recover the repository-relative suffix from the checkout directory.
+            parts = path.parts
+            repo_name = Path.cwd().name
+            matches = [index for index, part in enumerate(parts) if part == repo_name]
+            raw = Path(*parts[matches[-1] + 1:]).as_posix() if matches and matches[-1] + 1 < len(parts) else path.as_posix()
     while raw.startswith("./"):
         raw = raw[2:]
     return raw
@@ -154,6 +159,11 @@ def parse_trivy(data: Any) -> list[dict[str, Any]]:
             add_finding(findings, "trivy", item.get("ID"), item.get("Severity"),
                         item.get("Title") or item.get("ID"),
                         item.get("Message") or item.get("Description"), target)
+        for item in result.get("Secrets", []) or []:
+            # Do not include Trivy's Match or Code fields in the normalized report.
+            add_finding(findings, "trivy", item.get("RuleID") or item.get("Category"),
+                        item.get("Severity"), item.get("Title") or item.get("Category"),
+                        item.get("Title") or item.get("Category"), target)
     return findings
 
 
@@ -226,9 +236,9 @@ def load_policy(path: Path) -> tuple[str, list[dict[str, Any]], list[str]]:
             errors.append(f"{prefix} must be an object")
             continue
         required = ("scanner", "rule_id", "path", "reason", "expires_on")
-        missing = [key for key in required if not scalar(item.get(key)).strip()]
+        missing = [key for key in required if not isinstance(item.get(key), str) or not item[key].strip()]
         if missing:
-            errors.append(f"{prefix} is missing: {', '.join(missing)}")
+            errors.append(f"{prefix} is missing or has a non-string value: {', '.join(missing)}")
             continue
         if item["scanner"] not in SCANNERS:
             errors.append(f"{prefix} uses an unsupported scanner")
