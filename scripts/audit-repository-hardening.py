@@ -33,6 +33,8 @@ class GitHubAPI:
         if TOKEN:
             headers["Authorization"] = f"Bearer {TOKEN}"
 
+        # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
+        # The host is a fixed GitHub API constant; path validation above rejects caller-controlled hosts.
         connection = http.client.HTTPSConnection(API_HOST, timeout=20)
         try:
             connection.request("GET", path, headers=headers)
@@ -93,6 +95,21 @@ def evaluate_protection(data):
         "missing": missing,
     })
 
+
+def evaluate_allowed_actions(data):
+    enabled = data.get("enabled")
+    allowed = data.get("allowed_actions")
+    if enabled is False or allowed in {"selected", "local_only"}:
+        return "PASS", {
+            "enabled": enabled,
+            "allowed_actions": allowed,
+            "expected_allowed_actions": ["disabled", "selected", "local_only"],
+        }
+    return "REVIEW", {
+        "enabled": enabled,
+        "allowed_actions": allowed,
+        "expected_allowed_actions": ["disabled", "selected", "local_only"],
+    }
 
 def add_security_feature_checks(checks, security):
     if not isinstance(security, dict):
@@ -194,12 +211,7 @@ def main():
         "GitHub Actions allowed actions",
         status,
         actions_permissions,
-        lambda data: (
-            "PASS" if data.get("enabled") is False or data.get("allowed_actions") in {"selected", "local_only"}
-            else "REVIEW",
-            {"enabled": data.get("enabled"), "allowed_actions": data.get("allowed_actions"),
-             "expected_allowed_actions": ["disabled", "selected", "local_only"]},
-        ),
+        evaluate_allowed_actions,
     ))
 
     add_security_feature_checks(checks, repo_data.get("security_and_analysis"))
