@@ -2,7 +2,7 @@
 
 A private-repository-first DevSecOps toolkit for repeatable CI, defensive application security checks, dependency and infrastructure scanning, software inventory generation, release integrity, repository-hardening audits, and optional local AI-assisted pull-request review.
 
-> **Development status:** This README documents the implemented toolkit through **Phase 5**. Phase 5 includes a read-only repository settings audit and guidance for manual GitHub configuration. Do not interpret a successful audit workflow as proof that all repository settings are hardened. Phase 6 and later capabilities are intentionally outside this README's scope.
+> **Development status:** This README documents the implemented toolkit through **Phase 5**. Phase 5 includes a read-only repository settings audit and guidance for manual GitHub configuration. Do not interpret a successful audit workflow as proof that all repository settings are hardened. This README intentionally stops at Phase 5.
 
 ## Project goals
 
