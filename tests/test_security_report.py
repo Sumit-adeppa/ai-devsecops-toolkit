@@ -166,7 +166,7 @@ class SecurityReportTests(unittest.TestCase):
         })
         report, status = build_report(self.inputs, self.policy, False)
         self.assertEqual(status, 0)
-        self.assertEqual(report["scanner_status"]["trivy"]["status"], "ok")
+        self.assertEqual(report["scanners"]["trivy"]["status"], "available")
         self.assertEqual(report["summary"]["blocking_findings"], 0)
 
     def test_checkov_list_schema_is_parsed(self):
