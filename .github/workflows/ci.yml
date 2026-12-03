@@ -25,6 +25,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Enforce workflow security policy
+        run: python .github/scripts/workflow-policy.py
+
       - name: Set up Java for Maven
         if: hashFiles('pom.xml') != ''
         uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
