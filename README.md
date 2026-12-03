@@ -31,8 +31,6 @@ A private-repository-first, local-AI-oriented toolkit for repeatable CI, applica
 | API contract testing | Schemathesis | Manual, allowlist-gated, GET-only, rate-limited OpenAPI checks |
 | Workflow policy | Python policy script | Checks explicit permissions, timeouts, SHA-pinned Actions, checkout credential persistence, and prohibited trigger usage |
 | Release integrity | GitHub Actions + Syft | Main-branch tag verification, source archive, SHA-256 manifest, and CycloneDX SBOM |
-| Workflow policy | Python policy script | Checks explicit permissions, timeouts, SHA-pinned Actions, checkout credential persistence, and prohibited trigger usage |
-| Release integrity | GitHub Actions + Syft | Main-branch tag verification, source archive, SHA-256 manifest, and CycloneDX SBOM |
 
 **Not enabled:** Nuclei, authenticated DAST, and active penetration testing. These require separate scope, authorization, and an approved test plan.
 
