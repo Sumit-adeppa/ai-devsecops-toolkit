@@ -15,14 +15,14 @@ API_HOST = "api.github.com"
 REPO = os.environ.get("GITHUB_REPOSITORY", "").strip()
 TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 OUTPUT = Path(os.environ.get("AUDIT_OUTPUT", "reports/phase-5-hardening.json"))
-REPO_PATTERN = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\\Z")
+REPO_PATTERN = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 
 
 class GitHubAPI:
     """Minimal HTTPS client pinned to api.github.com (no caller-controlled host)."""
 
     def get(self, path: str):
-        if not path.startswith(f"/repos/{REPO}/") or any(char in path for char in "\\r\\n"):
+        if (path != f"/repos/{REPO}" and not path.startswith(f"/repos/{REPO}/") or any(char in path for char in "\r\n"):
             return 0, {"message": "Rejected invalid GitHub API path"}
 
         headers = {
@@ -236,10 +236,10 @@ def main():
         "interpretation": "UNKNOWN means the API did not expose the setting; verify it in GitHub Settings. It is not a pass.",
     }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    OUTPUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     for item in checks:
         print(f'{item["status"]:7} {item["control"]}: {item["details"]}')
-    print(f"\\nReport written to {OUTPUT}")
+    print(f"\nReport written to {OUTPUT}")
     return 1 if summary["FAIL"] or summary["ERROR"] else 0
 
 
