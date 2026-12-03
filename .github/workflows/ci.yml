@@ -28,6 +28,10 @@ jobs:
       - name: Enforce workflow security policy
         run: python .github/scripts/workflow-policy.py
 
+      - name: Run security reporting unit tests
+        if: hashFiles('tests/test_security_report.py') != ''
+        run: python -m unittest discover -s tests -v
+
       - name: Set up Java for Maven
         if: hashFiles('pom.xml') != ''
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880

@@ -2,7 +2,7 @@
 
 A private-repository-first, local-AI-oriented toolkit for repeatable CI, application security testing, dependency hygiene, infrastructure scanning, and human-reviewed AI pull-request assistance.
 
-> **Status:** Phase 3 release-governance implementation is in progress on a feature branch. Validate all workflows and review their results before merging. This toolkit is not yet production-certified.
+> **Status:** Phase 4 security findings management is implemented on a feature branch stacked on the Phase 3 release-governance branch. Validate all workflows and review their results before merging. This toolkit is not yet production-certified.
 
 ## Principles
 
@@ -30,7 +30,7 @@ A private-repository-first, local-AI-oriented toolkit for repeatable CI, applica
 | Container security | Trivy + Syft | Builds root Dockerfile when present, scans image, and emits image SBOM |
 | API contract testing | Schemathesis | Manual, allowlist-gated, GET-only, rate-limited OpenAPI checks |
 | Workflow policy | Python policy script | Checks explicit permissions, timeouts, SHA-pinned Actions, checkout credential persistence, and prohibited trigger usage |
-| Release integrity | GitHub Actions + Syft | Main-branch tag verification, source archive, SHA-256 manifest, and CycloneDX SBOM |
+| Release integrity | GitHub Actions + Syft | Main-branch tag verification, source archive, SHA-256 manifest, and CycloneDX SBOM |\n| Consolidated findings | Python reporting utility | Normalizes six scanner JSON formats, severity summary, exact-match expiring exceptions, and CI gate |
 
 **Not enabled:** Nuclei, authenticated DAST, and active penetration testing. These require separate scope, authorization, and an approved test plan.
 
@@ -63,6 +63,11 @@ scripts/
   security-check.ps1
   generate-sbom.sh
   generate-sbom.ps1
+  security-report.py
+  security_report.py
+  tests/test_security_report.py
+  config/security-policy.json
+  docs/PHASE-4-SECURITY-FINDINGS.md
 .gitleaks.toml
 .semgrepignore
 SECURITY.md
@@ -124,7 +129,7 @@ The manual `Authorized API Contract Test` workflow requires an exact allowlisted
 
 Create a semantic-version tag only after the intended commit is merged into `main`, for example `v1.0.0`. The Release workflow rejects tags whose commit is not reachable from `main`, creates a source archive, calculates SHA-256 checksums, generates a CycloneDX SBOM, and attaches those assets to a GitHub Release. See [Phase 3 release governance](docs/PHASE-3-RELEASE-GOVERNANCE.md).
 
-### 8. Optional local AI PR review
+### 8. Review consolidated security findings\n\nThe Security workflow collects JSON reports from Semgrep, Gitleaks, OSV-Scanner, Trivy, Checkov, and zizmor. It publishes a consolidated JSON and Markdown report as a seven-day artifact and blocks HIGH/CRITICAL findings by default. Scanner failures, missing reports, invalid reports, and expired or overly broad exceptions fail the overall security job.\n\nRun the report locally with `python scripts/security-report.py --input-dir reports/raw --policy config/security-policy.json`. Run parser tests with `python -m unittest discover -s tests -v`. See [Phase 4 findings management](docs/PHASE-4-SECURITY-FINDINGS.md) for report privacy, severity mapping, and the exception process.\n\n### 9. Optional local AI PR review
 
 See [Local AI PR Review](docs/LOCAL-AI-PR-REVIEW.md). The example uses Ollama on loopback and a local PR-Agent configuration. Hardware suitability is machine-dependent. Never expose the Ollama endpoint publicly or give an AI agent unattended write/merge permissions.
 
