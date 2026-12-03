@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
-ACTION_REF = re.compile(r"^\\s*(?:-\\s*)?uses:\\s*[^\\s]+@([0-9a-fA-F]{40})\\s*(?:#.*)?$")
+ACTION_REF = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s]+)@([0-9a-fA-F]{40})\s*(?:#.*)?$")
 ERRORS = []
 
 
@@ -15,7 +15,7 @@ def report(path, message):
 
 
 def job_blocks(content):
-    """Return job blocks using the indentation shape required by GitHub Actions."""
+    """Return top-level job blocks without evaluating workflow-controlled expressions."""
     lines = content.splitlines()
     jobs_index = next((i for i, line in enumerate(lines) if line == "jobs:"), None)
     if jobs_index is None:
@@ -26,51 +26,60 @@ def job_blocks(content):
     for line in lines[jobs_index + 1:]:
         if line and not line[0].isspace():
             break
-        match = re.match(r"^  ([A-Za-z0-9_-]+):\\s*$", line)
+        match = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
         if match:
             if current_name is not None:
-                blocks.append((current_name, "\\n".join(current_lines)))
+                blocks.append((current_name, "\n".join(current_lines)))
             current_name = match.group(1)
             current_lines = [line]
         elif current_name is not None:
             current_lines.append(line)
     if current_name is not None:
-        blocks.append((current_name, "\\n".join(current_lines)))
+        blocks.append((current_name, "\n".join(current_lines)))
     return blocks
 
 
 def checkout_steps(job_text):
-    """Split a job into step blocks and return every checkout action block."""
-    steps = re.split(r"(?m)^\\s{6}-\\s+", job_text)
-    return [step for step in steps if re.search(r"(?m)^\\s*uses:\\s*actions/checkout@", step)]
+    """Return every checkout action step block in a job."""
+    steps = re.split(r"(?m)^\s{6}-\s+", job_text)
+    return [
+        step for step in steps
+        if re.search(r"(?m)^\s*uses:\s*actions/checkout@", step)
+    ]
 
 
 def validate_workflow(path, content):
-    if re.search(r"(?m)^\\s*pull_request_target\\s*:", content):
+    if re.search(r"(?m)^\s*pull_request_target\s*:", content):
         report(path, "pull_request_target is prohibited; use pull_request.")
-    if not re.search(r"(?m)^permissions:\\s*$", content):
+    if not re.search(r"(?m)^permissions:\s*$", content):
         report(path, "declare explicit workflow-level permissions.")
 
     blocks = job_blocks(content)
     if not blocks:
         report(path, "declare at least one job under jobs:.")
     for name, block in blocks:
-        if not re.search(r"(?m)^\\s{4}timeout-minutes:\\s*[1-9][0-9]*\\s*$", block):
+        if not re.search(r"(?m)^\s{4}timeout-minutes:\s*[1-9][0-9]*\s*$", block):
             report(path, f"job '{name}' must set its own timeout-minutes value.")
-
         for step in checkout_steps(block):
-            if not re.search(r"(?m)^\\s{8}persist-credentials:\\s*false\\s*$", step):
+            if not re.search(r"(?m)^\s{8}persist-credentials:\s*false\s*$", step):
                 report(path, f"job '{name}' has a checkout step without persist-credentials: false.")
 
     for number, line in enumerate(content.splitlines(), 1):
-        if re.match(r"^\\s*(?:-\\s*)?uses:\\s*", line):
-            if not ACTION_REF.match(line):
-                ERRORS.append(
-                    f"{path.relative_to(ROOT)}:{number}: pin every external action to a full 40-character commit SHA."
-                )
+        match = re.match(r"^\s*(?:-\s*)?uses:\s*", line)
+        if not match:
+            continue
+        action = ACTION_REF.match(line)
+        if not action:
+            ERRORS.append(
+                f"{path.relative_to(ROOT)}:{number}: pin every external action to a full 40-character commit SHA."
+            )
+            continue
+        # Docker actions use a different immutable reference format and are not
+        # used in this repository; require a full commit SHA for all action types.
 
 
 def main():
+    ERRORS.clear()
     files = sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml"))
     if not files:
         print("No GitHub Actions workflow files found.")
