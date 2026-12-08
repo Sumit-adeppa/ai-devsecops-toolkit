@@ -48,7 +48,14 @@ def parse_checksums(path: Path) -> dict[str, str]:
 
 
 def public_key_sha256(path: Path) -> str:
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("The public key must be a regular, non-symlink file.")
     try:
+        subprocess.run(
+            ["openssl", "rsa", "-pubin", "-in", str(path), "-noout"],
+            check=True,
+            capture_output=True,
+        )
         result = subprocess.run(
             ["openssl", "pkey", "-pubin", "-in", str(path), "-outform", "DER"],
             check=True,
@@ -62,6 +69,8 @@ def public_key_sha256(path: Path) -> str:
 
 
 def verify_signature(checksums: Path, signature: Path, public_key: Path) -> None:
+    if not signature.is_file() or signature.is_symlink():
+        raise ValueError("The signature must be a regular, non-symlink file.")
     try:
         result = subprocess.run(
             [
@@ -109,6 +118,8 @@ def verify_release(
     if checksums.name != "SHA256SUMS" or signature.name != "SHA256SUMS.sig":
         raise ValueError("Unexpected checksum or signature filename.")
 
+    if not provenance.is_file() or provenance.is_symlink():
+        raise ValueError("Provenance must be a regular, non-symlink file.")
     manifest = json.loads(provenance.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
         raise ValueError("Unsupported release provenance manifest.")
@@ -129,6 +140,10 @@ def verify_release(
         raise ValueError("Provenance does not identify the expected tagged Release workflow.")
     if not isinstance(builder.get("workflow_sha"), str) or not COMMIT_RE.fullmatch(builder["workflow_sha"]):
         raise ValueError("Provenance workflow SHA is invalid.")
+    if not isinstance(builder.get("sbom_generator"), str) or not builder["sbom_generator"]:
+        raise ValueError("Provenance SBOM generator identity is missing.")
+    if not isinstance(builder.get("sbom_generator_version"), str) or not builder["sbom_generator_version"]:
+        raise ValueError("Provenance SBOM generator version is missing.")
     if not isinstance(builder.get("run_id"), int) or builder["run_id"] < 1:
         raise ValueError("Provenance run ID is invalid.")
     if not isinstance(builder.get("run_attempt"), int) or builder["run_attempt"] < 1:
@@ -137,12 +152,19 @@ def verify_release(
     signing = manifest.get("signing")
     if not isinstance(signing, dict) or signing.get("algorithm") != "RSA-SHA256":
         raise ValueError("Provenance signing algorithm is unsupported.")
+    if (
+        signing.get("signed_file") != "SHA256SUMS"
+        or signing.get("signature_file") != "SHA256SUMS.sig"
+        or manifest.get("checksum_manifest") != "SHA256SUMS"
+        or manifest.get("public_key_file") != "release-signing-public.pem"
+    ):
+        raise ValueError("Provenance signature/checksum file relationships are invalid.")
     if signing.get("public_key_sha256") != expected_key_sha256:
         raise ValueError("Provenance public-key fingerprint does not match the trusted fingerprint.")
 
     subjects = manifest.get("subjects")
-    if not isinstance(subjects, list):
-        raise ValueError("Provenance subjects must be an array.")
+    if not isinstance(subjects, list) or len(subjects) != 2:
+        raise ValueError("Provenance must contain exactly two subjects.")
     subject_map = {
         entry.get("name"): entry.get("sha256")
         for entry in subjects
@@ -161,6 +183,8 @@ def verify_release(
         if name in subject_map and subject_map[name] != digest:
             raise ValueError(f"Provenance digest mismatch for {name}.")
 
+    if not checksums.is_file() or checksums.is_symlink():
+        raise ValueError("SHA256SUMS must be a regular, non-symlink file.")
     checksums_map = parse_checksums(checksums)
     if set(checksums_map) != required_names:
         raise ValueError("SHA256SUMS must cover exactly the archive, SBOM, provenance, and public key.")
