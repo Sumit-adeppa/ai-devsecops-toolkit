@@ -6,6 +6,7 @@ on:
       - 'v*'
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
@@ -14,9 +15,9 @@ concurrency:
 
 jobs:
   package-release:
-    name: Verify tag and package release
+    name: Verify, sign, and publish release
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout full history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -24,7 +25,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Verify release tag is on main
+      - name: Verify release tag is on main and immutable
         shell: bash
         run: |
           set -euo pipefail
@@ -37,46 +38,145 @@ jobs:
             echo "::error::Tag must follow vMAJOR.MINOR.PATCH, optionally with a prerelease suffix."
             exit 1
           fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::error::A release already exists for this tag. Releases are immutable; publish a new version instead."
+            exit 1
+          fi
+          echo "Verified tag $GITHUB_REF_NAME at $GITHUB_SHA is reachable from main."
 
-      - name: Create source archive and checksums
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          git archive --format=tar.gz --prefix="ai-devsecops-toolkit-${GITHUB_REF_NAME}/" "$GITHUB_SHA" > "dist/ai-devsecops-toolkit-${GITHUB_REF_NAME}.tar.gz"
-          cd dist
-          cd ..
-
-      - name: Generate CycloneDX release SBOM
-        run: |
-          docker run --rm -v "$PWD:/src" anchore/syft:v1.54.1 scan "dir:/src" --exclude './.git/**' --exclude './dist/**' -o cyclonedx-json=/src/dist/sbom.cdx.json
-
-      - name: Validate release SBOM
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          sbom = json.loads(Path('dist/sbom.cdx.json').read_text(encoding='utf-8'))
-          assert sbom.get('bomFormat') == 'CycloneDX', 'Expected CycloneDX SBOM'
-          assert isinstance(sbom.get('components', []), list), 'Invalid components field'
-          print(f"Validated release SBOM: {len(sbom.get('components', []))} components")
-          PY
-
-      - name: Generate release checksums
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd dist
-          sha256sum "ai-devsecops-toolkit-${GITHUB_REF_NAME}.tar.gz" sbom.cdx.json > SHA256SUMS
-
-      - name: Create or update GitHub release
+      - name: Require successful CI and security workflows for exact commit
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "${GITHUB_REF_NAME}"
+          mkdir -p reports
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" > reports/release-workflow-runs.json
+          gate_args=(--runs-file reports/release-workflow-runs.json --commit "$GITHUB_SHA")
+          if [[ -f Dockerfile ]]; then
+            gate_args+=(--require-container)
           fi
+          python scripts/verify-release-gates.py "${gate_args[@]}"
+
+      - name: Create source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git archive --format=tar.gz \
+            --prefix="ai-devsecops-toolkit-${GITHUB_REF_NAME}/" \
+            "$GITHUB_SHA" > "dist/ai-devsecops-toolkit-${GITHUB_REF_NAME}.tar.gz"
+          test -s "dist/ai-devsecops-toolkit-${GITHUB_REF_NAME}.tar.gz"
+
+      - name: Generate CycloneDX release SBOM
+        env:
+          SYFT_VERSION: v1.54.1
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/src" anchore/syft:v1.54.1 scan "dir:/src" \
+            --exclude './.git/**' --exclude './dist/**' \
+            -o cyclonedx-json=/src/dist/sbom.cdx.json
+
+      - name: Create release signing public key and validate trusted fingerprint
+        id: signing-key
+        env:
+          RELEASE_SIGNING_PRIVATE_KEY: ${{ secrets.RELEASE_SIGNING_PRIVATE_KEY }}
+          RELEASE_SIGNING_KEY_PASSPHRASE: ${{ secrets.RELEASE_SIGNING_KEY_PASSPHRASE }}
+          RELEASE_SIGNING_KEY_SHA256: ${{ vars.RELEASE_SIGNING_KEY_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          : "${RELEASE_SIGNING_PRIVATE_KEY:?Missing GitHub secret RELEASE_SIGNING_PRIVATE_KEY}"
+          : "${RELEASE_SIGNING_KEY_PASSPHRASE:?Missing GitHub secret RELEASE_SIGNING_KEY_PASSPHRASE}"
+          : "${RELEASE_SIGNING_KEY_SHA256:?Missing repository variable RELEASE_SIGNING_KEY_SHA256}"
+          key_file="$RUNNER_TEMP/release-signing-private.pem"
+          trap 'rm -f "$key_file"' EXIT
+          umask 077
+          printf '%s\n' "$RELEASE_SIGNING_PRIVATE_KEY" > "$key_file"
+          chmod 600 "$key_file"
+          openssl pkey -in "$key_file" \
+            -passin env:RELEASE_SIGNING_KEY_PASSPHRASE \
+            -pubout -out dist/release-signing-public.pem
+          actual_fingerprint="$(
+            openssl pkey -pubin -in dist/release-signing-public.pem -outform DER |
+            sha256sum | awk '{print tolower($1)}'
+          )"
+          expected_fingerprint="$(printf '%s' "$RELEASE_SIGNING_KEY_SHA256" | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$expected_fingerprint" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::RELEASE_SIGNING_KEY_SHA256 must be a 64-character SHA-256 fingerprint."
+            exit 1
+          fi
+          if [[ "$actual_fingerprint" != "$expected_fingerprint" ]]; then
+            echo "::error::Private key does not match the independently configured public-key fingerprint."
+            exit 1
+          fi
+          echo "Public signing key matches the configured trust fingerprint."
+
+      - name: Generate provenance, checksums, and signature
+        env:
+          RELEASE_SIGNING_PRIVATE_KEY: ${{ secrets.RELEASE_SIGNING_PRIVATE_KEY }}
+          RELEASE_SIGNING_KEY_PASSPHRASE: ${{ secrets.RELEASE_SIGNING_KEY_PASSPHRASE }}
+          RELEASE_SIGNING_KEY_SHA256: ${{ vars.RELEASE_SIGNING_KEY_SHA256 }}
+          SYFT_VERSION: v1.54.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          key_file="$RUNNER_TEMP/release-signing-private.pem"
+          trap 'rm -f "$key_file"' EXIT
+          umask 077
+          printf '%s\n' "$RELEASE_SIGNING_PRIVATE_KEY" > "$key_file"
+          chmod 600 "$key_file"
+          python scripts/create-release-provenance.py \
+            --archive "dist/ai-devsecops-toolkit-$GITHUB_REF_NAME.tar.gz" \
+            --sbom dist/sbom.cdx.json \
+            --output dist/release-provenance.json
+          (
+            cd dist
+            sha256sum \
+              "ai-devsecops-toolkit-$GITHUB_REF_NAME.tar.gz" \
+              sbom.cdx.json \
+              release-provenance.json \
+              release-signing-public.pem > SHA256SUMS
+          )
+          openssl dgst -sha256 \
+            -sign "$key_file" \
+            -passin env:RELEASE_SIGNING_KEY_PASSPHRASE \
+            -out dist/SHA256SUMS.sig dist/SHA256SUMS
+          openssl dgst -sha256 \
+            -verify dist/release-signing-public.pem \
+            -signature dist/SHA256SUMS.sig dist/SHA256SUMS
+
+      - name: Verify the complete release bundle before publication
+        env:
+          RELEASE_SIGNING_KEY_SHA256: ${{ vars.RELEASE_SIGNING_KEY_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/verify-release.py \
+            --archive "dist/ai-devsecops-toolkit-$GITHUB_REF_NAME.tar.gz" \
+            --sbom dist/sbom.cdx.json \
+            --checksums dist/SHA256SUMS \
+            --provenance dist/release-provenance.json \
+            --signature dist/SHA256SUMS.sig \
+            --public-key dist/release-signing-public.pem \
+            --expected-repository "$GITHUB_REPOSITORY" \
+            --expected-tag "$GITHUB_REF_NAME" \
+            --expected-key-sha256 "$RELEASE_SIGNING_KEY_SHA256"
+
+      - name: Publish immutable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/ai-devsecops-toolkit-$GITHUB_REF_NAME.tar.gz" \
+            dist/sbom.cdx.json \
+            dist/release-provenance.json \
+            dist/release-signing-public.pem \
+            dist/SHA256SUMS \
+            dist/SHA256SUMS.sig \
+            --verify-tag --generate-notes --title "$GITHUB_REF_NAME" \
+            --notes "Signed release bundle. Verify SHA256SUMS.sig with the published public key and independently trusted SHA-256 fingerprint before using release assets."
