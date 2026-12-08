@@ -54,15 +54,15 @@ class Phase6ValidationTests(unittest.TestCase):
             "https://user:pass@staging.example.test",
             "ftp://staging.example.test",
             "https://staging.example.test:invalid",
-            "https://staging.example.test.attacker.invalid",
         )
         for value in values:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 VALIDATION.normalize_origin(value)
 
-    def test_exact_allowlist_does_not_accept_lookalike_host(self):
-        allowed = VALIDATION.load_allowed_origins(self.allowlist)
-        self.assertNotIn("https://staging.example.test.attacker.invalid", allowed)
+    def test_exact_allowlist_rejects_lookalike_host(self):
+        payload = dict(self.scope, target="https://staging.example.test.attacker.invalid")
+        with self.assertRaisesRegex(ValueError, "exact match"):
+            VALIDATION.validate_scope(payload, self.allowlist, self.now)
 
     def test_rejects_invalid_allowlist_entry(self):
         self.allowlist.write_text("https://staging.example.test/api\n", encoding="utf-8")
