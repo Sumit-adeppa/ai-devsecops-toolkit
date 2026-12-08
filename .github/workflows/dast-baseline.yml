@@ -87,7 +87,7 @@ jobs:
             -v "${GITHUB_WORKSPACE}/reports:/zap/wrk/:rw" \
             -t ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t "$TARGET" -m 3 -T 5 -I -s \
-            -J /zap/wrk/zap-baseline.json > reports/zap-run.log 2>&1 > /zap/wrk/zap-run.log 2>&1
+            -J /zap/wrk/zap-baseline.json > reports/zap-run.log 2>&1
           scan_status=$?
           if [[ ! -s reports/zap-baseline.json ]]; then
             echo "::error::ZAP did not produce a JSON report."
