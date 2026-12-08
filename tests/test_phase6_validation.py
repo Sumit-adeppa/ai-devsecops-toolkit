@@ -118,11 +118,12 @@ class Phase6ValidationTests(unittest.TestCase):
                 VALIDATION.resolve_schema_path(self.root, value)
 
     def test_rejects_symlink_escape(self):
-        outside = self.root / "outside.yaml"
-        outside.write_text("openapi: 3.0.0\npaths: {}\n", encoding="utf-8")
-        (self.root / "api" / "outside.yaml").symlink_to(outside)
-        with self.assertRaisesRegex(ValueError, "outside"):
-            VALIDATION.resolve_schema_path(self.root, "api/outside.yaml")
+        with tempfile.TemporaryDirectory() as outside_dir:
+            outside = Path(outside_dir) / "outside.yaml"
+            outside.write_text("openapi: 3.0.0\npaths: {}\n", encoding="utf-8")
+            (self.root / "api" / "outside.yaml").symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "outside"):
+                VALIDATION.resolve_schema_path(self.root, "api/outside.yaml")
 
     def test_accepts_repository_contained_json_schema(self):
         schema = self.root / "api" / "openapi.json"
@@ -150,7 +151,10 @@ class Phase6ValidationTests(unittest.TestCase):
         schema = self.root / "api" / "openapi.json"
         schema.write_text(json.dumps({
             "openapi": "3.0.3",
-            "paths": {"/api/v1/books": {"get": {"responses": {}}}},
+            "paths": {
+                "/api/v1/books": {"get": {"responses": {}}},
+                "/api/v1/books/{id}": {"post": {"responses": {}}},
+            },
         }), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "not present"):
             VALIDATION.validate_schema_document(schema, ["/api/v1/admin"])
