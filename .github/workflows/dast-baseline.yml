@@ -7,41 +7,96 @@ on:
         description: Exact origin from .security/allowed-targets.txt
         required: true
         type: string
+      authorization_confirmed:
+        description: Confirm written approval from the system owner has been obtained
+        required: true
+        type: boolean
+      authorization_reference:
+        description: Reference to the written approval record (do not enter secrets)
+        required: true
+        type: string
+      approved_by:
+        description: Name or role of the system owner who approved this test
+        required: true
+        type: string
+      environment:
+        description: Approved non-production environment
+        required: true
+        type: choice
+        options:
+          - staging
+          - test
+          - development
+          - local
+      window_start:
+        description: Approved window start in ISO-8601 with timezone, e.g. 2026-12-08T08:00:00Z
+        required: true
+        type: string
+      window_end:
+        description: Approved window end in ISO-8601 with timezone
+        required: true
+        type: string
+      owner_contact:
+        description: Operational contact for the system owner
+        required: true
+        type: string
+      stop_conditions:
+        description: Conditions that require immediate cancellation
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
+  validate-scope:
+    name: Validate authorization and exact target
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      target: ${{ steps.validate.outputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate scope before any target request
+        id: validate
+        env:
+          TARGET: ${{ inputs.target }}
+          AUTHORIZATION_CONFIRMED: ${{ inputs.authorization_confirmed }}
+          AUTHORIZATION_REFERENCE: ${{ inputs.authorization_reference }}
+          APPROVED_BY: ${{ inputs.approved_by }}
+          TEST_ENVIRONMENT: ${{ inputs.environment }}
+          TEST_WINDOW_START: ${{ inputs.window_start }}
+          TEST_WINDOW_END: ${{ inputs.window_end }}
+          OWNER_CONTACT: ${{ inputs.owner_contact }}
+          STOP_CONDITIONS: ${{ inputs.stop_conditions }}
+        run: python .github/scripts/phase6_validation.py
   zap-baseline:
+    name: OWASP ZAP passive baseline
+    needs: validate-scope
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Validate authorized target
+      - name: Prepare report directory
+        run: mkdir -p reports
+      - name: Run bounded passive baseline
         env:
-          TARGET: ${{ inputs.target }}
+          TARGET: ${{ needs.validate-scope.outputs.target }}
         run: |
-          python - <<'PY'
-          import os
-          from urllib.parse import urlparse
-          target = os.environ["TARGET"].strip().rstrip("/")
-          parsed = urlparse(target)
-          if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.path not in {"", "/"} or parsed.query or parsed.fragment or parsed.username or parsed.password:
-              raise SystemExit("Target must be an exact HTTP(S) origin without credentials, path, query, or fragment.")
-          allowed = []
-          with open(".security/allowed-targets.txt", encoding="utf-8") as f:
-              for line in f:
-                  line = line.strip()
-                  if line and not line.startswith("#"):
-                      allowed.append(line.rstrip("/"))
-          if target not in allowed:
-              raise SystemExit("Target is not present in .security/allowed-targets.txt. Add it only after obtaining authorization.")
-          print(f"Authorized origin selected: {parsed.scheme}://{parsed.netloc}")
-          PY
-      - name: Run OWASP ZAP passive baseline
-        env:
-          TARGET: ${{ inputs.target }}
-        run: |
-          docker run --rm --network host -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t "$TARGET" -m 3 -T 5 -I
+          docker run --rm --network host \
+            -v "${{ github.workspace }}/reports:/zap/wrk/:rw" \
+            -t ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t "$TARGET" -m 3 -T 5 -I \
+            -J /zap/wrk/zap-baseline.json -r /zap/wrk/zap-baseline.html
+      - name: Upload ZAP passive report
+        if: always() && hashFiles('reports/zap-baseline.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: zap-passive-report-${{ github.run_id }}
+          path: reports/zap-baseline.json
+          if-no-files-found: warn
+          retention-days: 7
