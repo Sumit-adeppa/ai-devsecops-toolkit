@@ -98,11 +98,11 @@ jobs:
         run: |
           mkdir -p reports
           st run "$SCHEMA_PATH" \
-            --base-url "$TARGET" \
+            --origin "$TARGET" \
             --include-method GET \
             --phases examples,coverage \
-            --max-examples 10 \
             --max-time 60 \
+            --max-failures 10 \
             --workers 1 \
             --rate-limit 2/s \
             --report junit \
