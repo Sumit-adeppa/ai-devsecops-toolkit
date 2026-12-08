@@ -25,6 +25,7 @@ class Phase6ValidationTests(unittest.TestCase):
         self.scope = {
             "target": "https://staging.example.test",
             "approved_scope": "Approved public catalog read endpoints only.",
+            "approved_api_paths": '["/api/v1/books", "/api/v1/books/{bookId}"]',
             "authorization_confirmed": "true",
             "authorization_reference": "APPROVAL-SEC-2026-001",
             "approved_by": "System owner",
@@ -126,7 +127,10 @@ class Phase6ValidationTests(unittest.TestCase):
         schema = self.root / "api" / "openapi.json"
         schema.write_text(json.dumps({"openapi": "3.0.3", "paths": {}}), encoding="utf-8")
         resolved = VALIDATION.resolve_schema_path(self.root, "api/openapi.json")
-        VALIDATION.validate_schema_document(resolved)
+        regex = VALIDATION.validate_schema_document(
+            resolved, ["/api/v1/books", "/api/v1/books/{bookId}"]
+        )
+        self.assertTrue(regex.startswith("^(?:"))
 
     def test_rejects_malformed_json_or_non_openapi_document(self):
         malformed = self.root / "api" / "bad.json"
@@ -137,6 +141,22 @@ class Phase6ValidationTests(unittest.TestCase):
         invalid.write_text(json.dumps({"hello": "world"}), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "OpenAPI or Swagger"):
             VALIDATION.validate_schema_document(invalid)
+
+    def test_approved_paths_must_exist_and_define_get(self):
+        schema = self.root / "api" / "openapi.json"
+        schema.write_text(json.dumps({
+            "openapi": "3.0.3",
+            "paths": {"/api/v1/books": {"get": {"responses": {}}}},
+        }), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "not present"):
+            VALIDATION.validate_schema_document(schema, ["/api/v1/admin"])
+        with self.assertRaisesRegex(ValueError, "must define GET"):
+            VALIDATION.validate_schema_document(schema, ["/api/v1/books/{id}"])
+
+    def test_approved_paths_json_is_strict(self):
+        for raw in ('{"path": "/a"}', '[]', '["relative"]', '["/a", "/a"]', '["/a?x=1"]'):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                VALIDATION.parse_approved_api_paths(raw)
 
 
 if __name__ == "__main__":
