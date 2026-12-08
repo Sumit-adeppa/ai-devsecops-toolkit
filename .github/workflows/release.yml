@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Verify release tag is on main and immutable
+      - name: Verify release tag and reject existing release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -189,7 +189,7 @@ jobs:
             --expected-commit "$GITHUB_SHA" \
             --expected-key-sha256 "$RELEASE_SIGNING_KEY_SHA256"
 
-      - name: Publish immutable GitHub Release
+      - name: Publish signed GitHub Release without overwriting
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
