@@ -27,13 +27,14 @@ class Phase6ValidationTests(unittest.TestCase):
             "approved_scope": "Approved public catalog read endpoints only.",
             "approved_api_paths": '["/api/v1/books", "/api/v1/books/{bookId}"]',
             "authorization_confirmed": "true",
-            "authorization_reference": "APPROVAL-SEC-2026-001",
-            "approved_by": "System owner",
+            "approval_record": json.dumps({"reference": "APPROVAL-SEC-2026-001", "approved_by": "System owner"}),
             "environment": "staging",
             "window_start": "2026-12-08T10:00:00Z",
             "window_end": "2026-12-08T11:00:00Z",
-            "owner_contact": "owner@example.test",
-            "stop_conditions": "Stop if service errors or latency materially increase.",
+            "operational_controls": json.dumps({
+                "owner_contact": "owner@example.test",
+                "stop_conditions": "Stop if service errors or latency materially increase.",
+            }),
         }
 
     def tearDown(self):
