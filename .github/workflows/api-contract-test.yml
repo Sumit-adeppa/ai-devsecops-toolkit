@@ -98,7 +98,7 @@ jobs:
           set +e
           mkdir -p reports
           st run "$SCHEMA_PATH" \
-            --url "$TARGET" \
+            --origin "$TARGET" \
             --include-method GET \
             --include-path-regex "$PATHS_REGEX" \
             --phases examples,coverage \
