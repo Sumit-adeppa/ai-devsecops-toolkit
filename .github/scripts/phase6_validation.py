@@ -183,7 +183,26 @@ def resolve_schema_path(repository_root: Path, raw: str) -> Path:
     return schema
 
 
-def validate_schema_document(path: Path) -> None:
+def parse_approved_api_paths(raw: str) -> list[str]:
+    try:
+        values = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Approved API paths must be a JSON array of exact OpenAPI path strings.") from exc
+    if not isinstance(values, list) or not values or len(values) > 10:
+        raise ValueError("Provide between 1 and 10 approved API paths.")
+    if any(not isinstance(value, str) for value in values):
+        raise ValueError("Every approved API path must be a string.")
+    if len(set(values)) != len(values):
+        raise ValueError("Approved API paths must not contain duplicates.")
+    for value in values:
+        if (not value.startswith("/") or value.startswith("//") or "?" in value
+            or "#" in value or "\\\\" in value or any(ord(ch) < 32 for ch in value)
+            or len(value) > 200 or any(part in {".", ".."} for part in value.split("/"))):
+            raise ValueError(f"Invalid approved API path: {value!r}")
+    return values
+
+
+def validate_schema_document(path: Path, approved_paths: list[str]) -> str:
     content = path.read_text(encoding="utf-8")
     if path.suffix.lower() == ".json":
         data = json.loads(content)
@@ -210,8 +229,14 @@ def validate_schema_document(path: Path) -> None:
             get_operations += 1
     if get_operations > 20:
         raise ValueError("OpenAPI schema exceeds the 20-operation GET test limit.")
+    missing_paths = [value for value in approved_paths if value not in paths]
+    if missing_paths:
+        raise ValueError("Approved API paths are not present in the schema: " + ", ".join(missing_paths))
+    non_get = [value for value in approved_paths if not isinstance(paths[value].get("get"), dict)]
+    if non_get:
+        raise ValueError("Approved API paths must define GET operations: " + ", ".join(non_get))
 
-    def reject_external_references(value: object) -> None:
+    def reject_external_references(value: object) -> None
         if isinstance(value, dict):
             for key, child in value.items():
                 if key == "$ref" and isinstance(child, str):
@@ -226,6 +251,7 @@ def validate_schema_document(path: Path) -> None:
                 reject_external_references(child)
 
     reject_external_references(data)
+    return "^(?:" + "|".join(re.escape(value) for value in approved_paths) + ")$"
 
 
 def main() -> int:
@@ -237,6 +263,7 @@ def main() -> int:
         env_names = {
             "target": "TARGET",
             "approved_scope": "APPROVED_SCOPE",
+            "approved_api_paths": "APPROVED_API_PATHS",
             "authorization_confirmed": "AUTHORIZATION_CONFIRMED",
             "authorization_reference": "AUTHORIZATION_REFERENCE",
             "approved_by": "APPROVED_BY",
@@ -249,9 +276,11 @@ def main() -> int:
         payload = {key: os.environ.get(env_name, "") for key, env_name in env_names.items()}
         scope = validate_scope(payload, args.allowlist)
         schema = None
+        paths_regex = None
         if args.schema:
             schema = resolve_schema_path(Path.cwd(), args.schema)
-            validate_schema_document(schema)
+            approved_paths = parse_approved_api_paths(payload["approved_api_paths"])
+            paths_regex = validate_schema_document(schema, approved_paths)
         output_path = os.environ.get("GITHUB_OUTPUT")
         if output_path:
             with open(output_path, "a", encoding="utf-8") as output:
