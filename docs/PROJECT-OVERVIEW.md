@@ -16,7 +16,7 @@ The repository description identifies Java Spring Boot microservices and React a
 6. Scan a root-level container image when a Dockerfile is present.
 7. Provide controlled, manually dispatched DAST and API contract checks.
 8. Audit selected GitHub repository security settings without modifying them.
-9. Package reviewed main-branch commits with checksums and an SBOM.
+9. Package reviewed main-branch commits with signed checksums, provenance and an SBOM.
 10. Offer optional local AI review while retaining human approval and merge control.
 
 ## 3. Non-goals
@@ -49,7 +49,7 @@ Nuclei, authenticated DAST, and active penetration testing are not enabled in th
 | DAST | OWASP ZAP passive baseline | `.github/workflows/dast-baseline.yml` |
 | API contract checks | Schemathesis, GET-only bounded run | `.github/workflows/api-contract-test.yml` |
 | Repository settings audit | Read-only GitHub API audit | `.github/workflows/repository-hardening.yml` |
-| Release packaging | Git archive, SHA-256 manifest, CycloneDX SBOM | `.github/workflows/release.yml` |
+| Release packaging and verification | Git archive, CycloneDX SBOM, provenance, RSA-SHA256 signature and offline verifier | `.github/workflows/release.yml`, `scripts/verify-release.py` |
 | Local AI PR review | Ollama and PR-Agent example configuration | `docker-compose.ai.yml`, `config/.pr_agent.toml` |
 
 ## 5. Project phases
@@ -60,13 +60,15 @@ The documentation records the repository's staged evolution:
 - **Phase 3:** Workflow policy checks and release governance.
 - **Phase 4:** Consolidated scanner findings, severity mapping, and exception policy.
 - **Phase 5:** Repository-level hardening audit and security configuration guidance.
-- **Phase 6:** The initial DAST/API validation increment is implemented on `feature/phase-6-dast-api-security` and is pending CI, human review, and separately authorized staging validation. No live target or OpenAPI schema is configured by default. See [Phase 6 readiness](PHASE-6-READINESS.md) for implemented controls and remaining acceptance criteria.
+- **Phase 6:** DAST/API validation controls were merged in PR #15; a separately authorized staging run remains outstanding. No live target or OpenAPI schema is configured by default. See [Phase 6 readiness](PHASE-6-READINESS.md).
+- **Phase 7:** Release signing, provenance and consumer verification are implemented on `phase-7/release-signing-provenance` and remain pending review and runtime validation. Signing secrets and protected version-tag rules must be configured by a repository maintainer. See [Release Operations](RELEASE-OPERATIONS.md) and [Phase 7 Release Integrity Audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md).
 
 The phase labels describe implementation increments, not independent security certifications. Phase 6 must not be marked complete based only on the presence of workflow files.
 
 ## 6. Current operational constraints
 
 - The repository's default branch is `main`.
+- Phase 7 release-integrity changes are on `phase-7/release-signing-provenance` and have not been merged into `main`.
 - CI and security workflows use read-only repository permissions at workflow scope.
 - Third-party GitHub Actions are pinned to full commit SHAs in the current workflow files.
 - DAST and API contract workflows require manual dispatch.
