@@ -69,6 +69,7 @@ The phase labels describe implementation increments, not independent security ce
 
 - The repository's default branch is `main`.
 - Phase 7 release-integrity changes are on `phase-7/release-signing-provenance` and have not been merged into `main`.
+- Phase 7 release-integrity changes are on `phase-7/release-signing-provenance` and have not been merged into `main`.
 - CI and security workflows use read-only repository permissions at workflow scope.
 - Third-party GitHub Actions are pinned to full commit SHAs in the current workflow files.
 - DAST and API contract workflows require manual dispatch.
