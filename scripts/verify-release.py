@@ -103,12 +103,15 @@ def verify_release(
     expected_repository: str,
     expected_tag: str,
     expected_key_sha256: str,
+    expected_commit: str,
 ) -> dict:
     expected_key_sha256 = expected_key_sha256.lower()
     if not re.fullmatch(r"[0-9a-f]{64}", expected_key_sha256):
         raise ValueError("Expected public-key fingerprint must be 64 hexadecimal characters.")
     if not TAG_RE.fullmatch(expected_tag):
         raise ValueError("Expected tag must follow the project's version-tag format.")
+    if not COMMIT_RE.fullmatch(expected_commit):
+        raise ValueError("Expected source commit must be a full 40-character SHA.")
     if archive.name != f"ai-devsecops-toolkit-{expected_tag}.tar.gz":
         raise ValueError("Archive filename does not match the expected release tag.")
     required_names = {
@@ -137,6 +140,8 @@ def verify_release(
         raise ValueError("Provenance tag/ref does not match the expected release.")
     if not isinstance(manifest.get("source_commit"), str) or not COMMIT_RE.fullmatch(manifest["source_commit"]):
         raise ValueError("Provenance source commit is not a full commit SHA.")
+    if manifest["source_commit"] != expected_commit:
+        raise ValueError("Provenance source commit does not match the independently expected release commit.")
 
     builder = manifest.get("builder")
     if not isinstance(builder, dict):
@@ -232,13 +237,14 @@ def main() -> int:
     parser.add_argument("--public-key", type=Path, required=True)
     parser.add_argument("--expected-repository", required=True)
     parser.add_argument("--expected-tag", required=True)
+    parser.add_argument("--expected-commit", required=True)
     parser.add_argument("--expected-key-sha256", required=True)
     args = parser.parse_args()
     try:
         result = verify_release(
             args.archive, args.sbom, args.checksums, args.provenance,
             args.signature, args.public_key, args.expected_repository,
-            args.expected_tag, args.expected_key_sha256,
+            args.expected_tag, args.expected_key_sha256, args.expected_commit,
         )
         print(json.dumps(result, indent=2))
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
