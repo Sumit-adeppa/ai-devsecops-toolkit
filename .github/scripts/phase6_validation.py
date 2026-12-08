@@ -236,7 +236,7 @@ def validate_schema_document(path: Path, approved_paths: list[str]) -> str:
     if non_get:
         raise ValueError("Approved API paths must define GET operations: " + ", ".join(non_get))
 
-    def reject_external_references(value: object) -> None
+    def reject_external_references(value: object) -> None:
         if isinstance(value, dict):
             for key, child in value.items():
                 if key == "$ref" and isinstance(child, str):
@@ -258,6 +258,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allowlist", type=Path, default=Path(".security/allowed-targets.txt"))
     parser.add_argument("--schema")
+    parser.add_argument("--whole-origin", action="store_true")
     args = parser.parse_args()
     try:
         env_names = {
@@ -275,6 +276,8 @@ def main() -> int:
         }
         payload = {key: os.environ.get(env_name, "") for key, env_name in env_names.items()}
         scope = validate_scope(payload, args.allowlist)
+        if args.whole_origin and os.environ.get("WHOLE_ORIGIN_CONFIRMED", "").lower() != "true":
+            raise ValueError("Confirm that the entire origin is approved for passive crawling.")
         schema = None
         paths_regex = None
         if args.schema:
@@ -285,8 +288,9 @@ def main() -> int:
         if output_path:
             with open(output_path, "a", encoding="utf-8") as output:
                 output.write(f"target={scope.target}\n")
-                if schema:
+                if schema and paths_regex:
                     output.write(f"schema={schema.relative_to(Path.cwd().resolve()).as_posix()}\n")
+                    output.write(f"paths_regex={paths_regex}\n")
         print(f"Phase 6 scope validation passed for approved {scope.environment} origin.")
         if schema:
             print("OpenAPI schema validation passed.")
