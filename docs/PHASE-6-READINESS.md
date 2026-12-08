@@ -2,9 +2,9 @@
 
 ## Status
 
-**Initial implementation is committed on the Phase 6 feature branch. CI, human review, and authorized operational validation remain pending. Phase 6 is not complete.**
+**Phase 6 implementation was merged in PR #15 on 2026-12-08. The code and regression tests are in `main`; a separately authorized non-production scan and operational review remain outstanding.**
 
-This increment hardens the manually dispatched OWASP ZAP passive-baseline and Schemathesis API workflows. It does not mean any live target has been tested or that the workflows have passed CI.
+The merged increment hardens the manually dispatched OWASP ZAP passive-baseline and Schemathesis API workflows. No live target has been tested as part of the implementation.
 
 The implementation adds:
 
@@ -56,7 +56,7 @@ GET-only testing does not guarantee that a particular GET handler is free of sid
 - [x] Scanner execution has bounded request rate, concurrency, runtime, redirects, retries, and fuzzing examples.
 - [x] Raw scanner reports/logs are excluded from uploaded artifacts; only aggregate summaries are retained.
 - [x] Regression tests have been added for positive and negative input cases.
-- [ ] CI and Security workflow checks pass on the final PR head.
+- [x] CI passed on the pre-merge PR head (run 48022216621). The PR-triggered Security workflow was not recorded as completed in the implementation session; verify the merged-main checks before operational use.
 - [ ] A human reviewer verifies workflow changes, scanner versions, permissions, output handling, and residual risk.
 - [ ] A separately authorized staging run is reviewed after the PR is approved and merged.
 
