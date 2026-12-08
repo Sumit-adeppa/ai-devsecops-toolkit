@@ -51,11 +51,15 @@ def public_key_sha256(path: Path) -> str:
     if not path.is_file() or path.is_symlink():
         raise ValueError("The public key must be a regular, non-symlink file.")
     try:
-        subprocess.run(
-            ["openssl", "rsa", "-pubin", "-in", str(path), "-noout"],
+        key_details = subprocess.run(
+            ["openssl", "rsa", "-pubin", "-in", str(path), "-noout", "-text"],
             check=True,
             capture_output=True,
+            text=True,
         )
+        size_match = re.search(r"Public-Key:\\s*\\((\\d+) bit\\)", key_details.stdout)
+        if not size_match or int(size_match.group(1)) < 3072:
+            raise ValueError("Release RSA public key must be at least 3072 bits.")
         result = subprocess.run(
             ["openssl", "pkey", "-pubin", "-in", str(path), "-outform", "DER"],
             check=True,
@@ -71,6 +75,8 @@ def public_key_sha256(path: Path) -> str:
 def verify_signature(checksums: Path, signature: Path, public_key: Path) -> None:
     if not signature.is_file() or signature.is_symlink():
         raise ValueError("The signature must be a regular, non-symlink file.")
+    if not checksums.is_file() or checksums.is_symlink():
+        raise ValueError("SHA256SUMS must be a regular, non-symlink file.")
     try:
         result = subprocess.run(
             [
