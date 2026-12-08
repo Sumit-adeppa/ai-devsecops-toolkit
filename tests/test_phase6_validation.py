@@ -89,7 +89,7 @@ class Phase6ValidationTests(unittest.TestCase):
 
     def test_rejects_unsupported_environment(self):
         payload = dict(self.scope, environment="production")
-        with self.assertRaisesRegex(ValueError, "non-production"):
+        with self.assertRaisesRegex(ValueError, "Environment must"):
             VALIDATION.validate_scope(payload, self.allowlist, self.now)
 
     def test_rejects_test_outside_approved_window(self):
@@ -125,7 +125,10 @@ class Phase6ValidationTests(unittest.TestCase):
 
     def test_accepts_repository_contained_json_schema(self):
         schema = self.root / "api" / "openapi.json"
-        schema.write_text(json.dumps({"openapi": "3.0.3", "paths": {}}), encoding="utf-8")
+        schema.write_text(json.dumps({"openapi": "3.0.3", "paths": {
+            "/api/v1/books": {"get": {"responses": {}}},
+            "/api/v1/books/{bookId}": {"get": {"responses": {}}},
+        }}), encoding="utf-8")
         resolved = VALIDATION.resolve_schema_path(self.root, "api/openapi.json")
         regex = VALIDATION.validate_schema_document(
             resolved, ["/api/v1/books", "/api/v1/books/{bookId}"]
@@ -136,11 +139,11 @@ class Phase6ValidationTests(unittest.TestCase):
         malformed = self.root / "api" / "bad.json"
         malformed.write_text("{not-json", encoding="utf-8")
         with self.assertRaises(json.JSONDecodeError):
-            VALIDATION.validate_schema_document(malformed)
+            VALIDATION.validate_schema_document(malformed, [])
         invalid = self.root / "api" / "not-openapi.json"
         invalid.write_text(json.dumps({"hello": "world"}), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "OpenAPI or Swagger"):
-            VALIDATION.validate_schema_document(invalid)
+            VALIDATION.validate_schema_document(invalid, [])
 
     def test_approved_paths_must_exist_and_define_get(self):
         schema = self.root / "api" / "openapi.json"
