@@ -11,7 +11,7 @@ Before publishing, the workflow requires successful push runs for the exact tagg
 - Software Bill of Materials
 - Container Security when the repository contains a root-level `Dockerfile`
 
-The workflow refuses to create a release if one already exists for the tag. It generates the source archive and a CycloneDX SBOM from the extracted archive, records provenance, signs the checksum manifest, verifies the complete bundle, and then publishes these assets:
+The workflow refuses to publish if a GitHub Release already exists for the tag. This is a no-overwrite publishing guard, not a substitute for GitHub tag protection or an immutable-release repository setting. It generates the source archive and a CycloneDX SBOM from the extracted archive, records provenance, signs the checksum manifest, verifies the complete bundle, and then publishes these assets:
 
 | Asset | Purpose |
 |---|---|
@@ -36,7 +36,7 @@ A repository maintainer with authority to administer release credentials must co
    - Secret `RELEASE_SIGNING_KEY_PASSPHRASE`: passphrase for that private key.
    - Variable `RELEASE_SIGNING_KEY_SHA256`: lowercase or uppercase 64-character SHA-256 public-key fingerprint.
 5. Independently communicate and retain the public-key fingerprint in a trusted channel. Consumers must not trust a public key solely because it was downloaded alongside the signature.
-6. Create a tag ruleset for `v*` that restricts who may create release tags and prevents update/deletion where supported. Keep `main` branch protection enabled and require the appropriate checks/reviews for merges.
+6. Create a tag ruleset for `v*` that restricts who may create release tags and prevents update/deletion where supported. Configure GitHub's immutable-release setting if it is available for this repository and plan. Keep `main` branch protection enabled and require the appropriate checks/reviews for merges.
 7. Confirm repository Actions permissions and secret access are appropriately restricted. Do not grant secrets to untrusted pull-request workflows.
 
 A common OpenSSL 3 procedure for generating a local key pair is shown below. Perform this on an appropriately secured workstation, not in a repository workflow or chat, and keep the private key out of the repository:
@@ -111,7 +111,7 @@ Do not bypass these checks by manually assembling or uploading replacement asset
 ## Operational limitations
 
 - The signing private key is still a repository-level Actions secret. Repository administrators must restrict who can change secrets, variables, release workflows and `v*` tags.
-- Tag ruleset configuration is a GitHub Settings control and is not enforced by this workflow itself.
+- Tag ruleset and immutable-release settings are GitHub Settings controls and are not enforced by this workflow itself. A repository administrator must configure and verify them.
 - Consumers must independently trust the expected public-key fingerprint.
 - The verifier checks the provenance's identity fields and artifact digests; it is not a formal SLSA attestation or proof that every builder dependency is trustworthy.
 - Runtime behavior, key provisioning, key recovery, and GitHub permission settings still require maintainer validation.
