@@ -1,63 +1,77 @@
-# Phase 6: DAST and API Security Validation Readiness
+# Phase 6: DAST and API Security Validation
 
 ## Status
 
-Phase 6 is a planned expansion, not a completed implementation. The repository currently contains manually dispatched OWASP ZAP passive-baseline and Schemathesis API contract workflows. Their presence does not mean a target has been tested or that Phase 6 is complete.
+**Initial implementation is committed on the Phase 6 feature branch. CI, human review, and authorized operational validation remain pending. Phase 6 is not complete.**
 
-At the inspected documentation-branch state:
+This increment hardens the manually dispatched OWASP ZAP passive-baseline and Schemathesis API workflows. It does not mean any live target has been tested or that the workflows have passed CI.
 
-- `.security/allowed-targets.txt` contains no authorized live target.
-- No OpenAPI schema is included by default.
-- ZAP is configured for passive baseline checks, not active exploitation.
-- Schemathesis is bounded to GET operations, one worker, up to 10 examples, a 60-second time budget, and a request rate of 2 per second.
-- Authenticated DAST and active penetration-testing workflows are not enabled.
+The implementation adds:
 
-## Objectives for a future implementation
+- Human authorization attestation, approval reference, approver, non-production environment, active UTC test window, owner contact, stop conditions, and a written scope description.
+- Strict HTTP(S) origin parsing and exact matching against `.security/allowed-targets.txt` before scanner requests.
+- Explicit whole-origin confirmation for passive ZAP crawling.
+- Repository-contained OpenAPI JSON/YAML validation, schema-size and operation-count limits, external-reference rejection, and approved GET-path filtering.
+- Bounded Schemathesis execution: GET-only, one worker, up to 10 fuzzing examples per operation, a 10-minute job timeout, 2 requests per second, no redirects, a 5-second request timeout, and no retries.
+- Aggregate-only ZAP and JUnit summaries. Raw scanner reports and run logs are not uploaded as workflow artifacts.
+- Regression tests for authorization, origin parsing, time windows, schema containment, approved paths, and summary redaction.
 
-1. Make authorization, scope, environment, and test-window requirements explicit and auditable.
-2. Validate the target origin against the reviewed exact-origin allowlist before any request is sent.
-3. Validate that an API schema is a repository-contained JSON/YAML file and matches the approved API.
-4. Keep request methods, concurrency, rate, examples, and runtime bounded by default.
-5. Preserve useful reports without exposing credentials, tokens, personal data, or secret matches.
-6. Distinguish workflow execution success from security acceptance and human review.
-7. Add regression tests for invalid origins, missing authorization inputs, malformed schemas, path traversal, and unsafe option combinations.
+The allowlist still contains no authorized live target by default, and no OpenAPI schema is included by default. Both workflows remain manual-dispatch only.
 
-## Mandatory preconditions
+## Authorization and operational prerequisites
 
-Before running either existing workflow:
+Before dispatch:
 
-- Obtain written authorization from the system owner.
-- Record the exact origin, approved environment, scope, test window, permitted behavior, rate limits, contacts, and stop conditions.
-- Prefer isolated staging with synthetic data and dedicated test accounts.
-- Confirm operational monitoring and a response contact are available.
-- Add only the specifically approved origin through a reviewed repository change.
-- For API tests, commit the reviewed OpenAPI schema in the repository and confirm it contains no secrets or sensitive customer data.
+- Obtain written authorization from the system owner for the exact target and test window.
+- Verify the approval record references that written approval and identifies the approver. Workflow inputs are human attestations, not cryptographic proof.
+- Confirm the exact origin is added to `.security/allowed-targets.txt` through a reviewed change.
+- Use an isolated staging/test environment with synthetic data wherever possible.
+- Ensure the owner contact, monitoring, and stop conditions are valid and staffed.
+- For ZAP, explicitly confirm that the whole origin may be passively crawled.
+- For Schemathesis, commit a reviewed OpenAPI schema containing no secrets or sensitive customer data and provide a JSON array of 1-10 exact approved GET paths.
 
-An allowlist entry is a technical guardrail, not evidence of authorization. Do not test a system merely because its origin appears in the file.
+An allowlist entry and confirmation checkbox do not independently establish authorization. A human must verify the written approval and scope. No live scan is run as part of code implementation or CI.
 
-## Acceptance criteria
+## Workflow boundaries
 
-Phase 6 should not be marked complete until applicable criteria are evidenced in a reviewed pull request:
+### OWASP ZAP
 
-- [ ] Scope and authorization inputs are explicit and validated.
-- [ ] No network request occurs before target validation succeeds.
-- [ ] Exact-origin matching rejects paths, queries, fragments, credentials, unexpected ports, and look-alike hostnames.
-- [ ] Schema paths cannot escape the checked-out repository.
-- [ ] Safe method, worker, rate, example, and time limits are enforced by executable workflow configuration.
-- [ ] Reports use approved retention and do not expose credentials or sensitive values.
-- [ ] Negative tests cover missing/invalid inputs and boundary cases.
-- [ ] CI and Security workflows pass on the proposed commit.
-- [ ] A human reviewer verifies workflow changes, permissions, tool versions, output handling, and residual risk.
-- [ ] A real run is performed only after written authorization and uses the approved staging target.
+`.github/workflows/dast-baseline.yml` runs the passive baseline only. It requires whole-origin approval and uses short output mode. Raw scan logs are kept on the runner and the workflow uploads only an aggregate JSON summary with seven-day retention.
 
-## Out of scope unless separately approved
+### Schemathesis
 
-Authenticated scans, state-changing HTTP methods, active attack scans, production testing, and tests against third-party infrastructure are not authorized by this document. Any such capability requires a separate threat model, written test plan, explicit approval, dedicated credentials, monitoring, stop criteria, and human review.
+`.github/workflows/api-contract-test.yml` accepts a repository-relative OpenAPI schema path and a JSON array of approved API paths. It rejects schemas outside the checkout, external `$ref` values, unapproved paths, and paths without GET operations.
 
-## Source of truth
+The workflow uses the `examples`, `coverage`, and bounded `fuzzing` phases. `--max-examples 10` limits generated examples per operation in fuzzing; it does not limit predetermined examples and coverage cases. The job is capped at 10 minutes. The Schemathesis `--max-time` option is not used because it belongs to the separate `st fuzz` command, not `st run`.
 
+GET-only testing does not guarantee that a particular GET handler is free of side effects. Use synthetic data and a controlled non-production environment.
+
+## Acceptance checklist
+
+- [x] Authorization, target, environment, scope, and test-window inputs are explicitly validated.
+- [x] Exact-origin matching rejects credentials, paths, query strings, fragments, invalid ports, and look-alike hostnames.
+- [x] Workflow validation executes before the scanner step.
+- [x] OpenAPI path traversal and symlink escapes are rejected.
+- [x] API checks are constrained to approved GET paths.
+- [x] Scanner execution has bounded request rate, concurrency, runtime, redirects, retries, and fuzzing examples.
+- [x] Raw scanner reports/logs are excluded from uploaded artifacts; only aggregate summaries are retained.
+- [x] Regression tests have been added for positive and negative input cases.
+- [ ] CI and Security workflow checks pass on the final PR head.
+- [ ] A human reviewer verifies workflow changes, scanner versions, permissions, output handling, and residual risk.
+- [ ] A separately authorized staging run is reviewed after the PR is approved and merged.
+
+Phase 6 must remain **in progress** until the remaining review, CI, and authorized operational validation criteria are met.
+
+## Out of scope
+
+Authenticated DAST, state-changing HTTP methods, active attack scans, production tests, and third-party systems are not enabled by this implementation. They require separate written authorization, a distinct test plan and threat model, dedicated test accounts, monitoring, explicit stop conditions, and human review.
+
+## Source files
+
+- `.github/scripts/phase6_validation.py`
+- `.github/scripts/phase6_report.py`
 - `.github/workflows/dast-baseline.yml`
 - `.github/workflows/api-contract-test.yml`
+- `tests/test_phase6_validation.py`
+- `tests/test_phase6_report.py`
 - `.security/allowed-targets.txt`
-
-When these files change, update this guide and [DAST and API Security Testing](DAST-API-TESTING.md) in the same pull request.

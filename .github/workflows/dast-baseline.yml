@@ -7,41 +7,107 @@ on:
         description: Exact origin from .security/allowed-targets.txt
         required: true
         type: string
+      authorization_confirmed:
+        description: Confirm written approval from the system owner has been obtained
+        required: true
+        type: boolean
+      approval_record:
+        description: JSON object with reference and approved_by; do not enter secrets
+        required: true
+        type: string
+      environment:
+        description: Approved non-production environment
+        required: true
+        type: choice
+        options:
+          - staging
+          - test
+          - development
+          - local
+      window_start:
+        description: Approved window start, ISO-8601 with timezone
+        required: true
+        type: string
+      window_end:
+        description: Approved window end, ISO-8601 with timezone
+        required: true
+        type: string
+      operational_controls:
+        description: JSON object with owner_contact and stop_conditions
+        required: true
+        type: string
+      approved_scope:
+        description: Describe exactly what the passive crawl is approved to cover
+        required: true
+        type: string
+      whole_origin_confirmed:
+        description: Confirm the entire origin may be passively crawled
+        required: true
+        type: boolean
 
 permissions:
   contents: read
 
+concurrency:
+  group: phase6-zap-${{ github.workflow }}-${{ inputs.target }}
+  cancel-in-progress: false
+
 jobs:
   zap-baseline:
+    name: Validate scope and run passive baseline
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Validate authorized target
+
+      - name: Validate authorization and target before network access
+        id: validate
         env:
           TARGET: ${{ inputs.target }}
-        run: |
-          python - <<'PY'
-          import os
-          from urllib.parse import urlparse
-          target = os.environ["TARGET"].strip().rstrip("/")
-          parsed = urlparse(target)
-          if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.path not in {"", "/"} or parsed.query or parsed.fragment or parsed.username or parsed.password:
-              raise SystemExit("Target must be an exact HTTP(S) origin without credentials, path, query, or fragment.")
-          allowed = []
-          with open(".security/allowed-targets.txt", encoding="utf-8") as f:
-              for line in f:
-                  line = line.strip()
-                  if line and not line.startswith("#"):
-                      allowed.append(line.rstrip("/"))
-          if target not in allowed:
-              raise SystemExit("Target is not present in .security/allowed-targets.txt. Add it only after obtaining authorization.")
-          print(f"Authorized origin selected: {parsed.scheme}://{parsed.netloc}")
-          PY
-      - name: Run OWASP ZAP passive baseline
+          AUTHORIZATION_CONFIRMED: ${{ inputs.authorization_confirmed }}
+          APPROVAL_RECORD: ${{ inputs.approval_record }}
+          TEST_ENVIRONMENT: ${{ inputs.environment }}
+          TEST_WINDOW_START: ${{ inputs.window_start }}
+          TEST_WINDOW_END: ${{ inputs.window_end }}
+          OPERATIONAL_CONTROLS: ${{ inputs.operational_controls }}
+          APPROVED_SCOPE: ${{ inputs.approved_scope }}
+          WHOLE_ORIGIN_CONFIRMED: ${{ inputs.whole_origin_confirmed }}
+        run: python .github/scripts/phase6_validation.py --whole-origin
+
+      - name: Run OWASP ZAP passive baseline and sanitize report
         env:
-          TARGET: ${{ inputs.target }}
+          TARGET: ${{ steps.validate.outputs.target }}
         run: |
-          docker run --rm --network host -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t "$TARGET" -m 3 -T 5 -I
+          set +e
+          mkdir -p reports
+          docker run --rm --network host \
+            -v "${GITHUB_WORKSPACE}/reports:/zap/wrk/:rw" \
+            -t ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t "$TARGET" -m 3 -T 5 -I -s \
+            -J /zap/wrk/zap-baseline.json > reports/zap-run.log 2>&1
+          scan_status=$?
+          if [[ ! -s reports/zap-baseline.json ]]; then
+            echo "::error::ZAP did not produce a JSON report."
+            exit 2
+          fi
+          python .github/scripts/phase6_report.py zap \
+            --input reports/zap-baseline.json \
+            --output reports/zap-summary.json
+          summary_status=$?
+          if [[ "$summary_status" -ne 0 ]]; then
+            echo "::error::ZAP report sanitization failed."
+            exit "$summary_status"
+          fi
+          exit "$scan_status"
+
+      - name: Upload sanitized ZAP summary only
+        if: always() && hashFiles('reports/zap-summary.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: zap-passive-summary-${{ github.run_id }}
+          path: reports/zap-summary.json
+          if-no-files-found: error
+          retention-days: 7

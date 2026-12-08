@@ -1,46 +1,61 @@
 # DAST and API Security Testing
 
-## Existing workflows
+## Workflow entry points
 
-- `.github/workflows/dast-baseline.yml`: OWASP ZAP passive baseline.
-- `.github/workflows/api-contract-test.yml`: Schemathesis API contract checks.
+- `.github/workflows/dast-baseline.yml`: manually dispatched OWASP ZAP passive baseline.
+- `.github/workflows/api-contract-test.yml`: manually dispatched Schemathesis GET-only API contract checks.
 
-Both are manually dispatched and require an exact origin in `.security/allowed-targets.txt`. The base repository allowlist contains comments/examples only. No live target is configured by default.
+Both validate authorization and exact target scope before making requests. Neither runs automatically on pushes or pull requests. No authorized live origin or OpenAPI schema is supplied by default.
 
-## Authorization gate
+## Authorization requirements
 
-Before testing:
-1. Obtain written authorization from the system owner.
-2. Confirm the exact origin, environment, allowed behavior, time window, and point of contact.
-3. Prefer isolated staging with synthetic data.
-4. Agree on monitoring and a stop procedure.
-5. Add only the approved exact origin through a reviewed change.
+Before dispatch:
 
-An allowlist entry is a technical guardrail, not proof of permission. Do not test third-party or production systems without explicit authorization and an approved test plan.
+1. Obtain written authorization from the system owner for the exact origin and test window.
+2. Add only the approved origin to `.security/allowed-targets.txt` through a reviewed change.
+3. Use a controlled non-production environment with synthetic data.
+4. Record the approval reference, approver, owner contact, test window, approved scope, and stop conditions.
+5. Ensure monitoring and an operational contact are available during the approved window.
 
-## ZAP passive baseline
+The `authorization_confirmed` input is an attestation only. It does not prove that written authorization exists. A human reviewer must independently verify it. Production and third-party targets are not permitted by these workflow choices.
 
-The workflow accepts an HTTP(S) origin, rejects credentials, path, query, and fragment components, and checks for an exact allowlist match. It runs ZAP baseline/passive checks with bounded execution settings.
+## OWASP ZAP passive baseline
 
-This is not an active attack scan, authenticated scan, or full penetration test. It still sends requests to the target, so authorization and staging approval are mandatory.
+The ZAP workflow requires:
 
-## Schemathesis contract checks
+- `target`: exact HTTP(S) origin in the allowlist.
+- `authorization_confirmed`: explicit boolean confirmation.
+- `approval_record`: JSON object with `reference` and `approved_by`.
+- `environment`: staging, test, development, or local.
+- `window_start` and `window_end`: ISO-8601 timestamps with timezone.
+- `operational_controls`: JSON object with `owner_contact` and `stop_conditions`.
+- `approved_scope`: human-readable approved scope.
+- `whole_origin_confirmed`: explicit confirmation that the entire origin may be passively crawled.
+
+ZAP uses baseline/passive checks only. Short output mode suppresses example URLs, raw scan logs are kept on the runner, and only an aggregate summary is uploaded. The artifact is retained for seven days.
+
+## Schemathesis API contract checks
 
 The API workflow requires:
-- An exact allowlisted origin.
-- An OpenAPI JSON or YAML schema file committed in the repository.
-- A repository-relative path that resolves inside the checkout.
 
-The workflow is configured for GET-only checks, one worker, at most 10 examples, a 60-second time budget, and a request rate of 2 per second. GET-only does not guarantee that a particular API's GET handlers are free of side effects. Use staging and synthetic data.
+- `target`: exact allowlisted origin.
+- `schema_path`: repository-relative OpenAPI JSON/YAML file.
+- `authorization_confirmed`, `approval_record`, `environment`, `window_start`, `window_end`, `operational_controls`, and `approved_scope`.
+- `approved_api_paths`: JSON array of 1-10 exact OpenAPI path strings.
 
-The default input path is `openapi.yaml`, but no OpenAPI schema is included in the base repository tree. Add a schema only after confirming it describes the authorized API and contains no credentials or private customer data.
+The validator requires each selected path to exist in the schema and define a GET operation. It rejects schemas outside the checkout, oversized schemas, excessive path/operation counts, and external references.
 
-## Readiness and limitations
+Execution is limited to GET, one worker, at most 10 fuzzing examples per selected operation, a 10-minute job timeout, 2 requests per second, no redirects, a 5-second request timeout, and zero retries. Only an aggregate JUnit summary is uploaded, with seven-day retention.
 
-- Target allowlist: no real target configured in base repository.
-- OpenAPI schema: no schema file present in base repository.
-- ZAP passive workflow: implemented; live execution awaits approved target.
-- Schemathesis workflow: implemented; live execution awaits approved target and schema.
-- Active DAST/authenticated testing: not enabled.
+GET-only behavior is not a guarantee that an application endpoint has no side effects. Use synthetic data and non-production systems.
 
-Any expansion beyond passive and bounded GET-only defaults needs a separate written plan, explicit scope, dedicated test accounts, disposable data, request limits, monitoring, stop criteria, and human review.
+## Reporting and limitations
+
+- Raw scan logs and scanner reports are not uploaded as artifacts.
+- Aggregate summaries contain counts, not request URLs, response bodies, evidence, or finding descriptions.
+- An aggregate summary is not a security acceptance decision; human triage is still required.
+- No live target is configured in the default allowlist.
+- No OpenAPI schema is included by default.
+- Active scans, authenticated scans, production testing, and third-party testing are out of scope.
+
+See [Phase 6 implementation and readiness](PHASE-6-READINESS.md) for acceptance criteria and remaining review requirements.
