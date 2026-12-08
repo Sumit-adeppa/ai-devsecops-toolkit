@@ -26,6 +26,8 @@ jobs:
           persist-credentials: false
 
       - name: Verify release tag is on main and immutable
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -76,9 +78,12 @@ jobs:
           SYFT_VERSION: v1.54.1
         run: |
           set -euo pipefail
-          docker run --rm -v "$PWD:/src" anchore/syft:v1.54.1 scan "dir:/src" \
-            --exclude './.git/**' --exclude './dist/**' \
-            -o cyclonedx-json=/src/dist/sbom.cdx.json
+          archive="dist/ai-devsecops-toolkit-$GITHUB_REF_NAME.tar.gz"
+          mkdir -p dist/source
+          tar -xzf "$archive" -C dist/source --strip-components=1
+          docker run --rm -v "$PWD/dist/source:/src:ro" anchore/syft:v1.54.1 scan "dir:/src" \
+            -o cyclonedx-json=/src/../sbom.cdx.json
+          rm -rf dist/source
 
       - name: Create release signing public key and validate trusted fingerprint
         id: signing-key
