@@ -15,7 +15,8 @@ This directory is the documentation hub for **AI DevSecOps Toolkit**. It describ
 | [Operating procedures](OPERATING-PROCEDURES.md) | Pull requests, finding triage, workflow failures, and evidence handling |
 | [DAST and API testing](DAST-API-TESTING.md) | Authorization, exact-origin allowlisting, ZAP baseline, and Schemathesis |
 | [Phase 6 readiness](PHASE-6-READINESS.md) | Implemented DAST/API controls, prerequisites, acceptance criteria, and remaining review requirements |
-| [Release operations](RELEASE-OPERATIONS.md) | Tagging, release artifacts, checksum verification, and SBOM handling |
+| [Release operations](RELEASE-OPERATIONS.md) | Signed release setup, provenance, consumer verification, and key rotation |
+| [Phase 7 release-integrity audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md) | Focused release source-review findings, remediation and remaining validation |
 | [Troubleshooting](TROUBLESHOOTING.md) | Common failures, diagnostics, and safe recovery steps |
 
 ## Specialist guides
@@ -46,7 +47,8 @@ For contribution requirements, see [CONTRIBUTING.md](../CONTRIBUTING.md). For vu
 - [Phase 3](PHASE-3-RELEASE-GOVERNANCE.md): workflow policy and release governance.
 - [Phase 4](PHASE-4-SECURITY-FINDINGS.md): normalized findings and policy gates.
 - [Phase 5](PHASE-5-REPOSITORY-HARDENING.md): read-only repository hardening audit.
-- [Phase 6 readiness](PHASE-6-READINESS.md): initial DAST/API implementation is under review; Phase 6 is not complete.
+- [Phase 6 readiness](PHASE-6-READINESS.md): DAST/API controls are merged; authorized operational validation remains separate.
+- [Phase 7 release-integrity audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md): release signing and provenance are under review; Phase 7 is not complete.
 
 ## Repository root references
 
