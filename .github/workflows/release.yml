@@ -56,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p reports
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" > reports/release-workflow-runs.json
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" > reports/release-workflow-runs.json
           gate_args=(--runs-file reports/release-workflow-runs.json --commit "$GITHUB_SHA")
           if [[ -f Dockerfile ]]; then
             gate_args+=(--require-container)
@@ -81,8 +81,11 @@ jobs:
           archive="dist/ai-devsecops-toolkit-$GITHUB_REF_NAME.tar.gz"
           mkdir -p dist/source
           tar -xzf "$archive" -C dist/source --strip-components=1
-          docker run --rm -v "$PWD/dist/source:/src:ro" anchore/syft:v1.54.1 scan "dir:/src" \
-            -o cyclonedx-json=/src/../sbom.cdx.json
+          docker run --rm \
+            -v "$PWD/dist/source:/src:ro" \
+            -v "$PWD/dist:/out:rw" \
+            anchore/syft:v1.54.1 scan "dir:/src" \
+            -o cyclonedx-json=/out/sbom.cdx.json
           rm -rf dist/source
 
       - name: Create release signing public key and validate trusted fingerprint
@@ -183,6 +186,7 @@ jobs:
             --public-key dist/release-signing-public.pem \
             --expected-repository "$GITHUB_REPOSITORY" \
             --expected-tag "$GITHUB_REF_NAME" \
+            --expected-commit "$GITHUB_SHA" \
             --expected-key-sha256 "$RELEASE_SIGNING_KEY_SHA256"
 
       - name: Publish immutable GitHub Release
