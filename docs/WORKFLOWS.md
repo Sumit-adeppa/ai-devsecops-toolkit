@@ -11,7 +11,7 @@ The YAML files in `.github/workflows/` are the executable source of truth. This 
 | Authorized DAST Baseline | Manual only | Run OWASP ZAP passive baseline against an exact allowlisted origin |
 | Authorized API Contract Test | Manual only | Run bounded Schemathesis checks against an allowlisted API and checked-in schema |
 | Repository Hardening Audit | Manual or relevant PR paths | Read-only GitHub settings audit or code-path validation |
-| Release | Push of a version tag | Verify exact-commit CI/security gates, create provenance and SBOM, sign checksums, and publish an immutable release bundle |
+| Release | Push of a version tag | Verify exact-commit CI/security gates, create provenance and SBOM, sign checksums, and publish a no-overwrite signed release bundle |
 
 ## CI
 
@@ -41,7 +41,7 @@ Both are manually dispatched and require a target origin to match `.security/all
 
 The repository hardening audit uses a read-only GitHub API client. Results can be PASS, FAIL, REVIEW, UNKNOWN, or ERROR. UNKNOWN means the setting could not be verified and must not be counted as PASS.
 
-The release workflow is tag-triggered. The tagged commit must be reachable from `main`, and the latest push runs for CI, Security, and SBOM must succeed for that exact commit. Container Security is also required when a root-level Dockerfile exists. The workflow creates a source archive, CycloneDX SBOM, provenance manifest, public signing key, SHA-256 manifest, and RSA-SHA256 signature. It verifies the complete bundle before publishing and refuses to overwrite an existing release for the tag. Signing uses an externally stored private key and an independently configured public-key fingerprint.
+The release workflow is tag-triggered. The tagged commit must be reachable from `main`, and the latest push runs for CI, Security, and SBOM must succeed for that exact commit. Container Security is also required when a root-level Dockerfile exists. The workflow creates a source archive, a CycloneDX SBOM from that archive, a provenance manifest, a public signing key, a SHA-256 manifest, and an RSA-SHA256 signature. It verifies the complete bundle, expected source commit and trusted key fingerprint before publishing, and refuses to overwrite an existing GitHub Release for the tag. This no-overwrite check is not a replacement for GitHub `v*` tag rulesets or immutable-release settings. See [Release Operations](RELEASE-OPERATIONS.md).
 
 ## Permissions and operational notes
 
