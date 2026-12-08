@@ -42,7 +42,7 @@ An allowlist entry and confirmation checkbox do not independently establish auth
 
 `.github/workflows/api-contract-test.yml` accepts a repository-relative OpenAPI schema path and a JSON array of approved API paths. It rejects schemas outside the checkout, external `$ref` values, unapproved paths, and paths without GET operations.
 
-The workflow uses the `examples`, `coverage`, and bounded `fuzzing` phases. `--max-examples 10` limits generated examples per operation in fuzzing; it does not limit predetermined examples and coverage cases. The overall run is capped at 60 seconds and the job at 10 minutes.
+The workflow uses the `examples`, `coverage`, and bounded `fuzzing` phases. `--max-examples 10` limits generated examples per operation in fuzzing; it does not limit predetermined examples and coverage cases. The job is capped at 10 minutes. The Schemathesis `--max-time` option is not used because it belongs to the separate `st fuzz` command, not `st run`.
 
 GET-only testing does not guarantee that a particular GET handler is free of side effects. Use synthetic data and a controlled non-production environment.
 
