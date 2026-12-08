@@ -16,12 +16,8 @@ on:
         description: Confirm written approval from the system owner has been obtained
         required: true
         type: boolean
-      authorization_reference:
-        description: Reference to the written approval record (do not enter secrets)
-        required: true
-        type: string
-      approved_by:
-        description: Name or role of the system owner who approved this test
+      approval_record:
+        description: JSON object with reference and approved_by; do not enter secrets
         required: true
         type: string
       environment:
@@ -34,84 +30,107 @@ on:
           - development
           - local
       window_start:
-        description: Approved window start in ISO-8601 with timezone
+        description: Approved window start, ISO-8601 with timezone
         required: true
         type: string
       window_end:
-        description: Approved window end in ISO-8601 with timezone
+        description: Approved window end, ISO-8601 with timezone
         required: true
         type: string
-      owner_contact:
-        description: Operational contact for the system owner
+      operational_controls:
+        description: JSON object with owner_contact and stop_conditions
         required: true
         type: string
-      stop_conditions:
-        description: Conditions that require immediate cancellation
+      approved_scope:
+        description: Describe exactly which API operations are approved
+        required: true
+        type: string
+      approved_api_paths:
+        description: JSON array of 1-10 exact OpenAPI GET paths to exercise
         required: true
         type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: phase6-api-${{ github.workflow }}-${{ inputs.target }}
+  cancel-in-progress: false
+
 jobs:
-  validate-scope:
-    name: Validate authorization, target, and OpenAPI schema
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      target: ${{ steps.validate.outputs.target }}
-      schema: ${{ steps.validate.outputs.schema }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Install pinned YAML parser
-        run: python -m pip install --disable-pip-version-check PyYAML==6.0.2
-      - name: Validate scope and schema before any target request
-        id: validate
-        env:
-          TARGET: ${{ inputs.target }}
-          AUTHORIZATION_CONFIRMED: ${{ inputs.authorization_confirmed }}
-          AUTHORIZATION_REFERENCE: ${{ inputs.authorization_reference }}
-          APPROVED_BY: ${{ inputs.approved_by }}
-          TEST_ENVIRONMENT: ${{ inputs.environment }}
-          TEST_WINDOW_START: ${{ inputs.window_start }}
-          TEST_WINDOW_END: ${{ inputs.window_end }}
-          OWNER_CONTACT: ${{ inputs.owner_contact }}
-          STOP_CONDITIONS: ${{ inputs.stop_conditions }}
-        run: python .github/scripts/phase6_validation.py --schema "${{ inputs.schema_path }}"
   schemathesis:
-    name: Read-only bounded OpenAPI contract checks
-    needs: validate-scope
+    name: Validate scope and run bounded GET-only contract checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+
+      - name: Install pinned YAML parser
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.2
+
+      - name: Validate authorization, target, schema, and paths
+        id: validate
+        env:
+          TARGET: ${{ inputs.target }}
+          SCHEMA_PATH: ${{ inputs.schema_path }}
+          AUTHORIZATION_CONFIRMED: ${{ inputs.authorization_confirmed }}
+          APPROVAL_RECORD: ${{ inputs.approval_record }}
+          TEST_ENVIRONMENT: ${{ inputs.environment }}
+          TEST_WINDOW_START: ${{ inputs.window_start }}
+          TEST_WINDOW_END: ${{ inputs.window_end }}
+          OPERATIONAL_CONTROLS: ${{ inputs.operational_controls }}
+          APPROVED_SCOPE: ${{ inputs.approved_scope }}
+          APPROVED_API_PATHS: ${{ inputs.approved_api_paths }}
+        run: python .github/scripts/phase6_validation.py --schema "$SCHEMA_PATH"
+
       - name: Install pinned Schemathesis
         run: python -m pip install --disable-pip-version-check schemathesis==4.34.4
-      - name: Run GET-only contract checks
+
+      - name: Run rate-limited GET-only contract checks and sanitize report
         env:
-          TARGET: ${{ needs.validate-scope.outputs.target }}
-          SCHEMA_PATH: ${{ needs.validate-scope.outputs.schema }}
+          TARGET: ${{ steps.validate.outputs.target }}
+          SCHEMA_PATH: ${{ steps.validate.outputs.schema }}
+          PATHS_REGEX: ${{ steps.validate.outputs.paths_regex }}
         run: |
+          set +e
           mkdir -p reports
           st run "$SCHEMA_PATH" \
             --origin "$TARGET" \
             --include-method GET \
+            --include-path-regex "$PATHS_REGEX" \
             --phases examples,coverage \
-            --max-time 60 \
+            --max-examples 10 \
             --max-failures 10 \
             --workers 1 \
             --rate-limit 2/s \
+            --max-redirects 0 \
+            --request-timeout 5 \
+            --request-retries 0 \
             --report junit \
             --report-junit-path reports/schemathesis-junit.xml
-      - name: Upload API contract test report
-        if: always() && hashFiles('reports/schemathesis-junit.xml') != ''
+          scan_status=$?
+          if [[ ! -s reports/schemathesis-junit.xml ]]; then
+            echo "::error::Schemathesis did not produce a JUnit report."
+            exit 2
+          fi
+          python .github/scripts/phase6_report.py junit \
+            --input reports/schemathesis-junit.xml \
+            --output reports/schemathesis-summary.json
+          summary_status=$?
+          if [[ "$summary_status" -ne 0 ]]; then
+            echo "::error::Schemathesis report sanitization failed."
+            exit "$summary_status"
+          fi
+          exit "$scan_status"
+
+      - name: Upload sanitized API summary only
+        if: always() && hashFiles('reports/schemathesis-summary.json') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: schemathesis-junit-${{ github.run_id }}
-          path: reports/schemathesis-junit.xml
-          if-no-files-found: warn
+          name: schemathesis-summary-${{ github.run_id }}
+          path: reports/schemathesis-summary.json
+          if-no-files-found: error
           retention-days: 7
