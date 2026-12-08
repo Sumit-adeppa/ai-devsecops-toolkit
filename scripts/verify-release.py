@@ -57,7 +57,7 @@ def public_key_sha256(path: Path) -> str:
             capture_output=True,
             text=True,
         )
-        size_match = re.search(r"Public-Key:\\s*\\((\\d+) bit\\)", key_details.stdout)
+        size_match = re.search(r"Public-Key:\s*\((\d+) bit\)", key_details.stdout)
         if not size_match or int(size_match.group(1)) < 3072:
             raise ValueError("Release RSA public key must be at least 3072 bits.")
         result = subprocess.run(
