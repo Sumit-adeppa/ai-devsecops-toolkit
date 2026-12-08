@@ -302,7 +302,6 @@ def main() -> int:
                 if schema and paths_regex:
                     output.write(f"schema={schema.relative_to(Path.cwd().resolve()).as_posix()}\n")
                     output.write(f"paths_regex={paths_regex}\n")
-                    output.write(f"paths_regex={paths_regex}\n")
         print(f"Phase 6 scope validation passed for approved {scope.environment} origin.")
         if schema:
             print("OpenAPI schema validation passed.")
