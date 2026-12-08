@@ -120,7 +120,7 @@ No severity is assigned because the settings were not available to this static r
 - `scripts/create-release-provenance.py`: provenance manifest generation.
 - `scripts/verify-release.py`: offline release bundle verifier.
 - `scripts/verify-release-gates.py`: exact-commit workflow result gate.
-- `tests/test_release-provenance.py` and `tests/test_release_gates.py`: provenance, verification and gate test source.
+- `tests/test_release_provenance.py` and `tests/test_release_gates.py`: provenance, verification and gate test source.
 - `docs/RELEASE-OPERATIONS.md`: key setup, signing, consumer verification, rotation and operating guidance.
 
 ## Limitations and next steps
