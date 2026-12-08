@@ -102,7 +102,7 @@ def validate_scope(
     now: datetime | None = None,
 ) -> Scope:
     required = (
-        "target", "authorization_confirmed", "authorization_reference",
+        "target", "approved_scope", "authorization_confirmed", "authorization_reference",
         "approved_by", "environment", "window_start", "window_end",
         "owner_contact", "stop_conditions",
     )
@@ -124,6 +124,7 @@ def validate_scope(
         raise ValueError("Environment must be staging, test, development, or local.")
 
     lengths = {
+        "approved_scope": 1000,
         "authorization_reference": 256,
         "approved_by": 256,
         "owner_contact": 256,
@@ -132,6 +133,8 @@ def validate_scope(
     for key, maximum in lengths.items():
         if len(payload[key].strip()) > maximum:
             raise ValueError(f"{key} exceeds its maximum length.")
+    if len(payload["approved_scope"].strip()) < 10:
+        raise ValueError("Approved scope must describe the permitted application/API surface.")
     if payload["authorization_reference"].strip().lower() in {"none", "n/a", "na", "tbd", "unknown"}:
         raise ValueError("Authorization reference must identify written approval.")
     if len(payload["stop_conditions"].strip()) < 10:
@@ -233,6 +236,7 @@ def main() -> int:
     try:
         env_names = {
             "target": "TARGET",
+            "approved_scope": "APPROVED_SCOPE",
             "authorization_confirmed": "AUTHORIZATION_CONFIRMED",
             "authorization_reference": "AUTHORIZATION_REFERENCE",
             "approved_by": "APPROVED_BY",
