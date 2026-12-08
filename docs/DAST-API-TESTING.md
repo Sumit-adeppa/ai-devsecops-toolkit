@@ -45,7 +45,7 @@ The API workflow requires:
 
 The validator requires each selected path to exist in the schema and define a GET operation. It rejects schemas outside the checkout, oversized schemas, excessive path/operation counts, and external references.
 
-Execution is limited to GET, one worker, at most 10 fuzzing examples per selected operation, a 60-second run budget, 2 requests per second, no redirects, a 5-second request timeout, and zero retries. Only an aggregate JUnit summary is uploaded, with seven-day retention.
+Execution is limited to GET, one worker, at most 10 fuzzing examples per selected operation, a 10-minute job timeout, 2 requests per second, no redirects, a 5-second request timeout, and zero retries. Only an aggregate JUnit summary is uploaded, with seven-day retention.
 
 GET-only behavior is not a guarantee that an application endpoint has no side effects. Use synthetic data and non-production systems.
 
