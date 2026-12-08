@@ -193,5 +193,4 @@ jobs:
             dist/release-signing-public.pem \
             dist/SHA256SUMS \
             dist/SHA256SUMS.sig \
-            --verify-tag --generate-notes --title "$GITHUB_REF_NAME" \
-            --notes "Signed release bundle. Verify SHA256SUMS.sig with the published public key and independently trusted SHA-256 fingerprint before using release assets."
+            --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
