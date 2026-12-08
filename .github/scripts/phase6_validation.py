@@ -36,8 +36,8 @@ def normalize_origin(value: str) -> str:
     scheme = parsed.scheme.lower()
     if scheme not in {"http", "https"}:
         raise ValueError("Target must use HTTP or HTTPS.")
-    if not parsed.netloc or parsed.hostname is None:
-        raise ValueError("Target must include a hostname.")
+    if not parsed.netloc or parsed.hostname is None or parsed.netloc.endswith(":"):
+        raise ValueError("Target must include a hostname and a valid optional port.")
     if parsed.username is not None or parsed.password is not None:
         raise ValueError("Credentials are not allowed in target origins.")
     if parsed.path not in {"", "/"}:
@@ -194,8 +194,35 @@ def validate_schema_document(path: Path) -> None:
         raise ValueError("OpenAPI schema root must be an object.")
     if not isinstance(data.get("openapi", data.get("swagger")), str):
         raise ValueError("Schema must declare an OpenAPI or Swagger version.")
-    if not isinstance(data.get("paths"), dict):
+    paths = data.get("paths")
+    if not isinstance(paths, dict):
         raise ValueError("OpenAPI schema must contain a paths object.")
+    if len(paths) > 50:
+        raise ValueError("OpenAPI schema exceeds the 50-path limit.")
+    get_operations = 0
+    for path_item in paths.values():
+        if not isinstance(path_item, dict):
+            raise ValueError("Every OpenAPI path item must be an object.")
+        if isinstance(path_item.get("get"), dict):
+            get_operations += 1
+    if get_operations > 20:
+        raise ValueError("OpenAPI schema exceeds the 20-operation GET test limit.")
+
+    def reject_external_references(value: object) -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key == "$ref" and isinstance(child, str):
+                    # Keep the document self-contained. This prevents a schema
+                    # from causing a tool to fetch remote references or read
+                    # repository files outside the approved schema.
+                    if not child.startswith("#/") or "\\\\" in child or ".." in child.split("/"):
+                        raise ValueError("Only internal JSON Pointer $ref values are permitted.")
+                reject_external_references(child)
+        elif isinstance(value, list):
+            for child in value:
+                reject_external_references(child)
+
+    reject_external_references(data)
 
 
 def main() -> int:
