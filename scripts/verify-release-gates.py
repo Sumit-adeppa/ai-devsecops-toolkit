@@ -43,7 +43,17 @@ def verify_release_gates(
         if not isinstance(created, str) or not created:
             raise ValueError(f"Workflow run '{name}' has no creation timestamp.")
         previous = latest.get(name)
-        if previous is None or created > previous.get("created_at", ""):
+        current_key = (
+            created,
+            int(run.get("run_attempt", 1)) if str(run.get("run_attempt", 1)).isdigit() else 0,
+            int(run.get("id", 0)) if str(run.get("id", 0)).isdigit() else 0,
+        )
+        previous_key = (
+            previous.get("created_at", ""),
+            int(previous.get("run_attempt", 1)) if str(previous.get("run_attempt", 1)).isdigit() else 0,
+            int(previous.get("id", 0)) if str(previous.get("id", 0)).isdigit() else 0,
+        ) if previous else None
+        if previous is None or current_key > previous_key:
             latest[name] = run
 
     missing = sorted(required - latest.keys())
