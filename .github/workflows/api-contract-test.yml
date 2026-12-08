@@ -101,7 +101,9 @@ jobs:
             --origin "$TARGET" \
             --include-method GET \
             --include-path-regex "$PATHS_REGEX" \
-            --phases examples,coverage \
+            --phases examples,coverage,fuzzing \
+            --max-examples 10 \
+            --max-time 60 \
             --max-failures 10 \
             --workers 1 \
             --rate-limit 2/s \
