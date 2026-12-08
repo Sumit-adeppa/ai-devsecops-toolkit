@@ -60,7 +60,7 @@ The documentation records the repository's staged evolution:
 - **Phase 3:** Workflow policy checks and release governance.
 - **Phase 4:** Consolidated scanner findings, severity mapping, and exception policy.
 - **Phase 5:** Repository-level hardening audit and security configuration guidance.
-- **Phase 6:** DAST and API security validation expansion is the next planned implementation stage. Existing baseline workflows are present; target authorization and a real OpenAPI schema are not configured by default. See [Phase 6 readiness](PHASE-6-READINESS.md) for prerequisites and acceptance criteria.
+- **Phase 6:** The initial DAST/API validation increment is implemented on `feature/phase-6-dast-api-security` and is pending CI, human review, and separately authorized staging validation. No live target or OpenAPI schema is configured by default. See [Phase 6 readiness](PHASE-6-READINESS.md) for implemented controls and remaining acceptance criteria.
 
 The phase labels describe implementation increments, not independent security certifications. Phase 6 must not be marked complete based only on the presence of workflow files.
 
