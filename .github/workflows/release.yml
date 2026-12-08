@@ -16,8 +16,6 @@ concurrency:
 jobs:
   package-release:
     name: Verify, sign, and publish release
-    environment:
-      name: release-signing
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -103,6 +101,15 @@ jobs:
           openssl rsa -in "$key_file" \
             -passin env:RELEASE_SIGNING_KEY_PASSPHRASE \
             -check -noout
+          key_description="$(
+            openssl pkey -in "$key_file" \
+              -passin env:RELEASE_SIGNING_KEY_PASSPHRASE \
+              -text -noout | sed -n '1p'
+          )"
+          if [[ ! "$key_description" =~ Private-Key:\ \((3072|4096)\ bit ]]; then
+            echo "::error::Release signing key must be RSA 3072-bit or 4096-bit."
+            exit 1
+          fi
           openssl pkey -in "$key_file" \
             -passin env:RELEASE_SIGNING_KEY_PASSPHRASE \
             -pubout -out dist/release-signing-public.pem
