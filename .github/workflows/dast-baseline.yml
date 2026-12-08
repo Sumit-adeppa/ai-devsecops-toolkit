@@ -86,7 +86,7 @@ jobs:
           docker run --rm --network host \
             -v "${GITHUB_WORKSPACE}/reports:/zap/wrk/:rw" \
             -t ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t "$TARGET" -m 3 -T 5 -I \
+            zap-baseline.py -t "$TARGET" -m 3 -T 5 -I -s \
             -J /zap/wrk/zap-baseline.json
           scan_status=$?
           if [[ ! -s reports/zap-baseline.json ]]; then
