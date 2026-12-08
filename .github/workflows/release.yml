@@ -16,6 +16,8 @@ concurrency:
 jobs:
   package-release:
     name: Verify, sign, and publish release
+    environment:
+      name: release-signing
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -29,7 +31,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags origin main
+          if ! git show-ref --verify --quiet refs/remotes/origin/main; then
+            echo "::error::Full-history checkout did not provide origin/main."
+            exit 1
+          fi
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::Refusing release: tag commit is not reachable from origin/main."
             exit 1
@@ -95,6 +100,9 @@ jobs:
           umask 077
           printf '%s\n' "$RELEASE_SIGNING_PRIVATE_KEY" > "$key_file"
           chmod 600 "$key_file"
+          openssl rsa -in "$key_file" \
+            -passin env:RELEASE_SIGNING_KEY_PASSPHRASE \
+            -check -noout
           openssl pkey -in "$key_file" \
             -passin env:RELEASE_SIGNING_KEY_PASSPHRASE \
             -pubout -out dist/release-signing-public.pem
