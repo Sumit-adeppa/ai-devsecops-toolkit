@@ -11,12 +11,8 @@ on:
         description: Confirm written approval from the system owner has been obtained
         required: true
         type: boolean
-      authorization_reference:
-        description: Reference to the written approval record (do not enter secrets)
-        required: true
-        type: string
-      approved_by:
-        description: Name or role of the system owner who approved this test
+      approval_record:
+        description: JSON object with reference and approved_by; do not enter secrets
         required: true
         type: string
       environment:
@@ -29,74 +25,89 @@ on:
           - development
           - local
       window_start:
-        description: Approved window start in ISO-8601 with timezone, e.g. 2026-12-08T08:00:00Z
+        description: Approved window start, ISO-8601 with timezone
         required: true
         type: string
       window_end:
-        description: Approved window end in ISO-8601 with timezone
+        description: Approved window end, ISO-8601 with timezone
         required: true
         type: string
-      owner_contact:
-        description: Operational contact for the system owner
+      operational_controls:
+        description: JSON object with owner_contact and stop_conditions
         required: true
         type: string
-      stop_conditions:
-        description: Conditions that require immediate cancellation
+      approved_scope:
+        description: Describe exactly what the passive crawl is approved to cover
         required: true
         type: string
+      whole_origin_confirmed:
+        description: Confirm the entire origin may be passively crawled
+        required: true
+        type: boolean
 
 permissions:
   contents: read
 
+concurrency:
+  group: phase6-zap-${{ github.workflow }}-${{ inputs.target }}
+  cancel-in-progress: false
+
 jobs:
-  validate-scope:
-    name: Validate authorization and exact target
+  zap-baseline:
+    name: Validate scope and run passive baseline
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      target: ${{ steps.validate.outputs.target }}
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Validate scope before any target request
+
+      - name: Validate authorization and target before network access
         id: validate
         env:
           TARGET: ${{ inputs.target }}
           AUTHORIZATION_CONFIRMED: ${{ inputs.authorization_confirmed }}
-          AUTHORIZATION_REFERENCE: ${{ inputs.authorization_reference }}
-          APPROVED_BY: ${{ inputs.approved_by }}
+          APPROVAL_RECORD: ${{ inputs.approval_record }}
           TEST_ENVIRONMENT: ${{ inputs.environment }}
           TEST_WINDOW_START: ${{ inputs.window_start }}
           TEST_WINDOW_END: ${{ inputs.window_end }}
-          OWNER_CONTACT: ${{ inputs.owner_contact }}
-          STOP_CONDITIONS: ${{ inputs.stop_conditions }}
-        run: python .github/scripts/phase6_validation.py
-  zap-baseline:
-    name: OWASP ZAP passive baseline
-    needs: validate-scope
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Prepare report directory
-        run: mkdir -p reports
-      - name: Run bounded passive baseline
+          OPERATIONAL_CONTROLS: ${{ inputs.operational_controls }}
+          APPROVED_SCOPE: ${{ inputs.approved_scope }}
+          WHOLE_ORIGIN_CONFIRMED: ${{ inputs.whole_origin_confirmed }}
+        run: python .github/scripts/phase6_validation.py --whole-origin
+
+      - name: Run OWASP ZAP passive baseline and sanitize report
         env:
-          TARGET: ${{ needs.validate-scope.outputs.target }}
+          TARGET: ${{ steps.validate.outputs.target }}
         run: |
+          set +e
+          mkdir -p reports
           docker run --rm --network host \
-            -v "${{ github.workspace }}/reports:/zap/wrk/:rw" \
+            -v "${GITHUB_WORKSPACE}/reports:/zap/wrk/:rw" \
             -t ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t "$TARGET" -m 3 -T 5 -I \
-            -J /zap/wrk/zap-baseline.json -r /zap/wrk/zap-baseline.html
-      - name: Upload ZAP passive report
-        if: always() && hashFiles('reports/zap-baseline.json') != ''
+            -J /zap/wrk/zap-baseline.json
+          scan_status=$?
+          if [[ ! -s reports/zap-baseline.json ]]; then
+            echo "::error::ZAP did not produce a JSON report."
+            exit 2
+          fi
+          python .github/scripts/phase6_report.py zap \
+            --input reports/zap-baseline.json \
+            --output reports/zap-summary.json
+          summary_status=$?
+          if [[ "$summary_status" -ne 0 ]]; then
+            echo "::error::ZAP report sanitization failed."
+            exit "$summary_status"
+          fi
+          exit "$scan_status"
+
+      - name: Upload sanitized ZAP summary only
+        if: always() && hashFiles('reports/zap-summary.json') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: zap-passive-report-${{ github.run_id }}
-          path: reports/zap-baseline.json
-          if-no-files-found: warn
+          name: zap-passive-summary-${{ github.run_id }}
+          path: reports/zap-summary.json
+          if-no-files-found: error
           retention-days: 7
