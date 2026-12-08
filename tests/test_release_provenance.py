@@ -20,6 +20,7 @@ def load_module(name, filename):
 
 CREATE = load_module("create_release_provenance", "create-release-provenance.py")
 VERIFY = load_module("verify_release", "verify-release.py")
+GATES = load_module("verify_release_gates", "verify-release-gates.py")
 
 
 class ReleaseProvenanceTests(unittest.TestCase):
@@ -156,6 +157,92 @@ class ReleaseProvenanceTests(unittest.TestCase):
                 self.archive, self.sbom, checksums, self.output, signature, public_key,
                 "Sumit-adeppa/ai-devsecops-toolkit", "v1.2.3", "b" * 64, "1" * 40,
             )
+
+
+
+class ReleaseGateTests(unittest.TestCase):
+    def setUp(self):
+        self.commit = "a" * 40
+        names = [
+            "CI",
+            "Security",
+            "Software Bill of Materials",
+            "Container Security",
+        ]
+        self.runs = [
+            {
+                "name": name,
+                "head_sha": self.commit,
+                "event": "push",
+                "status": "completed",
+                "conclusion": "success",
+                "created_at": f"2026-12-08T10:{index:02d}:00Z",
+                "run_attempt": 1,
+                "id": 1000 + index,
+            }
+            for index, name in enumerate(names, 1)
+        ]
+
+    def test_core_workflows_pass_when_container_not_required(self):
+        result = GATES.verify_release_gates(
+            {"workflow_runs": self.runs[:3]}, self.commit
+        )
+        self.assertEqual(set(result), GATES.CORE_WORKFLOWS)
+
+    def test_container_workflow_is_required_when_requested(self):
+        with self.assertRaisesRegex(ValueError, "Container Security"):
+            GATES.verify_release_gates(
+                {"workflow_runs": self.runs[:3]}, self.commit, True
+            )
+
+    def test_all_required_workflows_pass(self):
+        result = GATES.verify_release_gates(
+            {"workflow_runs": self.runs}, self.commit, True
+        )
+        self.assertEqual(len(result), 4)
+        self.assertTrue(all(value == "success" for value in result.values()))
+
+    def test_missing_core_workflow_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "Missing push workflow"):
+            GATES.verify_release_gates(
+                {"workflow_runs": self.runs[:2]}, self.commit
+            )
+
+    def test_latest_failed_run_overrides_previous_success(self):
+        failed = dict(self.runs[0])
+        failed.update({
+            "created_at": "2026-12-08T11:00:00Z",
+            "run_attempt": 2,
+            "id": 2000,
+            "conclusion": "failure",
+        })
+        with self.assertRaisesRegex(ValueError, "CI .*conclusion=failure"):
+            GATES.verify_release_gates(
+                {"workflow_runs": self.runs + [failed]}, self.commit
+            )
+
+    def test_ignores_other_commits_and_non_push_events(self):
+        data = {
+            "workflow_runs": [
+                dict(run, head_sha="b" * 40) for run in self.runs
+            ] + [
+                dict(run, event="pull_request") for run in self.runs
+            ]
+        }
+        with self.assertRaisesRegex(ValueError, "Missing push workflow"):
+            GATES.verify_release_gates(data, self.commit)
+
+    def test_accepts_paginated_api_result(self):
+        pages = [
+            {"workflow_runs": self.runs[:2]},
+            {"workflow_runs": self.runs[2:]},
+        ]
+        result = GATES.verify_release_gates(pages, self.commit, True)
+        self.assertEqual(len(result), 4)
+
+    def test_rejects_malformed_workflow_response(self):
+        with self.assertRaisesRegex(ValueError, "workflow_runs"):
+            GATES.verify_release_gates({}, self.commit)
 
 
 if __name__ == "__main__":
