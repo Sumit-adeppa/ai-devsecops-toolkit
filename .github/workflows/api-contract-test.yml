@@ -8,75 +8,97 @@ on:
         required: true
         type: string
       schema_path:
-        description: Repository-relative OpenAPI schema path (JSON/YAML)
+        description: Repository-relative OpenAPI JSON/YAML schema path
         required: true
         default: openapi.yaml
+        type: string
+      authorization_confirmed:
+        description: Confirm written approval from the system owner has been obtained
+        required: true
+        type: boolean
+      authorization_reference:
+        description: Reference to the written approval record (do not enter secrets)
+        required: true
+        type: string
+      approved_by:
+        description: Name or role of the system owner who approved this test
+        required: true
+        type: string
+      environment:
+        description: Approved non-production environment
+        required: true
+        type: choice
+        options:
+          - staging
+          - test
+          - development
+          - local
+      window_start:
+        description: Approved window start in ISO-8601 with timezone
+        required: true
+        type: string
+      window_end:
+        description: Approved window end in ISO-8601 with timezone
+        required: true
+        type: string
+      owner_contact:
+        description: Operational contact for the system owner
+        required: true
+        type: string
+      stop_conditions:
+        description: Conditions that require immediate cancellation
+        required: true
         type: string
 
 permissions:
   contents: read
 
 jobs:
+  validate-scope:
+    name: Validate authorization, target, and OpenAPI schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      target: ${{ steps.validate.outputs.target }}
+      schema: ${{ steps.validate.outputs.schema }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned YAML parser
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.2
+      - name: Validate scope and schema before any target request
+        id: validate
+        env:
+          TARGET: ${{ inputs.target }}
+          AUTHORIZATION_CONFIRMED: ${{ inputs.authorization_confirmed }}
+          AUTHORIZATION_REFERENCE: ${{ inputs.authorization_reference }}
+          APPROVED_BY: ${{ inputs.approved_by }}
+          TEST_ENVIRONMENT: ${{ inputs.environment }}
+          TEST_WINDOW_START: ${{ inputs.window_start }}
+          TEST_WINDOW_END: ${{ inputs.window_end }}
+          OWNER_CONTACT: ${{ inputs.owner_contact }}
+          STOP_CONDITIONS: ${{ inputs.stop_conditions }}
+        run: python .github/scripts/phase6_validation.py --schema "${{ inputs.schema_path }}"
   schemathesis:
-    name: Read-only OpenAPI contract test
+    name: Read-only bounded OpenAPI contract checks
+    needs: validate-scope
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-
-      - name: Validate target and schema path
-        env:
-          TARGET: ${{ inputs.target }}
-          SCHEMA_PATH: ${{ inputs.schema_path }}
-        run: |
-          python - <<'PY'
-          import os
-          from pathlib import Path
-          from urllib.parse import urlparse
-
-          target = os.environ["TARGET"].strip().rstrip("/")
-          parsed = urlparse(target)
-          if (parsed.scheme not in {"http", "https"} or not parsed.netloc
-              or parsed.path not in {"", "/"} or parsed.query or parsed.fragment
-              or parsed.username or parsed.password):
-              raise SystemExit("Target must be an exact HTTP(S) origin without credentials, path, query, or fragment.")
-
-          allowed = []
-          with open(".security/allowed-targets.txt", encoding="utf-8") as f:
-              for line in f:
-                  line = line.strip()
-                  if line and not line.startswith("#"):
-                      allowed.append(line.rstrip("/"))
-          if target not in allowed:
-              raise SystemExit("Target is not in .security/allowed-targets.txt. Obtain authorization before adding it.")
-
-          raw = os.environ["SCHEMA_PATH"].strip()
-          if not raw or raw.startswith(("/", "\\")) or ".." in Path(raw).parts:
-              raise SystemExit("Schema path must be a repository-relative path without parent traversal.")
-          schema = (Path.cwd() / raw).resolve()
-          root = Path.cwd().resolve()
-          if root not in schema.parents or not schema.is_file():
-              raise SystemExit("OpenAPI schema must be an existing file inside the checked-out repository.")
-          if schema.suffix.lower() not in {".json", ".yaml", ".yml"}:
-              raise SystemExit("Schema must be JSON or YAML.")
-          print(f"Authorized origin: {parsed.scheme}://{parsed.netloc}")
-          print(f"Schema file: {schema.relative_to(root)}")
-          PY
-
       - name: Install pinned Schemathesis
         run: python -m pip install --disable-pip-version-check schemathesis==4.34.4
-
-      - name: Run rate-limited GET-only contract checks
+      - name: Run GET-only contract checks
         env:
-          TARGET: ${{ inputs.target }}
-          SCHEMA_PATH: ${{ inputs.schema_path }}
+          TARGET: ${{ needs.validate-scope.outputs.target }}
+          SCHEMA_PATH: ${{ needs.validate-scope.outputs.schema }}
         run: |
           mkdir -p reports
           st run "$SCHEMA_PATH" \
-            --origin "$TARGET" \
+            --base-url "$TARGET" \
             --include-method GET \
             --phases examples,coverage \
             --max-examples 10 \
@@ -85,7 +107,6 @@ jobs:
             --rate-limit 2/s \
             --report junit \
             --report-junit-path reports/schemathesis-junit.xml
-
       - name: Upload API contract test report
         if: always() && hashFiles('reports/schemathesis-junit.xml') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -93,4 +114,4 @@ jobs:
           name: schemathesis-junit-${{ github.run_id }}
           path: reports/schemathesis-junit.xml
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 7
