@@ -98,19 +98,20 @@ jobs:
           set +e
           mkdir -p reports
           st run "$SCHEMA_PATH" \
-            --origin "$TARGET" \
+            --url "$TARGET" \
             --include-method GET \
             --include-path-regex "$PATHS_REGEX" \
             --phases examples,coverage \
-            --max-examples 10 \
             --max-failures 10 \
             --workers 1 \
             --rate-limit 2/s \
             --max-redirects 0 \
             --request-timeout 5 \
             --request-retries 0 \
+            --output-sanitize true \
             --report junit \
-            --report-junit-path reports/schemathesis-junit.xml
+            --report-junit-path reports/schemathesis-junit.xml \
+            > reports/schemathesis-run.log 2>&1
           scan_status=$?
           if [[ ! -s reports/schemathesis-junit.xml ]]; then
             echo "::error::Schemathesis did not produce a JUnit report."
