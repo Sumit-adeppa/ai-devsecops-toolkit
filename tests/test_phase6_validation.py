@@ -24,6 +24,7 @@ class Phase6ValidationTests(unittest.TestCase):
         self.now = datetime(2026, 12, 8, 10, 30, tzinfo=timezone.utc)
         self.scope = {
             "target": "https://staging.example.test",
+            "approved_scope": "Approved public catalog read endpoints only.",
             "authorization_confirmed": "true",
             "authorization_reference": "APPROVAL-SEC-2026-001",
             "approved_by": "System owner",
