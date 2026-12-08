@@ -12,7 +12,7 @@ The implementation adds:
 - Strict HTTP(S) origin parsing and exact matching against `.security/allowed-targets.txt` before scanner requests.
 - Explicit whole-origin confirmation for passive ZAP crawling.
 - Repository-contained OpenAPI JSON/YAML validation, schema-size and operation-count limits, external-reference rejection, and approved GET-path filtering.
-- Bounded Schemathesis execution: GET-only, one worker, up to 10 fuzzing examples per operation, a 60-second run budget, 2 requests per second, no redirects, a 5-second request timeout, and no retries.
+- Bounded Schemathesis execution: GET-only, one worker, up to 10 fuzzing examples per operation, a 10-minute job timeout, 2 requests per second, no redirects, a 5-second request timeout, and no retries.
 - Aggregate-only ZAP and JUnit summaries. Raw scanner reports and run logs are not uploaded as workflow artifacts.
 - Regression tests for authorization, origin parsing, time windows, schema containment, approved paths, and summary redaction.
 
