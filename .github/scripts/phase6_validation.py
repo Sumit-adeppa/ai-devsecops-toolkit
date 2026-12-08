@@ -102,9 +102,8 @@ def validate_scope(
     now: datetime | None = None,
 ) -> Scope:
     required = (
-        "target", "approved_scope", "authorization_confirmed", "authorization_reference",
-        "approved_by", "environment", "window_start", "window_end",
-        "owner_contact", "stop_conditions",
+        "target", "approved_scope", "authorization_confirmed", "approval_record",
+        "environment", "window_start", "window_end", "operational_controls",
     )
     missing = [
         key for key in required
@@ -115,6 +114,20 @@ def validate_scope(
     if payload["authorization_confirmed"].strip().lower() != "true":
         raise ValueError("Explicit authorization confirmation is required.")
 
+    try:
+        approval = json.loads(payload["approval_record"])
+        controls = json.loads(payload["operational_controls"])
+    except json.JSONDecodeError as exc:
+        raise ValueError("Approval record and operational controls must be valid JSON objects.") from exc
+    if not isinstance(approval, dict) or not isinstance(controls, dict):
+        raise ValueError("Approval record and operational controls must be JSON objects.")
+    for key in ("reference", "approved_by"):
+        if not isinstance(approval.get(key), str) or not approval[key].strip():
+            raise ValueError(f"Approval record is missing '{key}'.")
+    for key in ("owner_contact", "stop_conditions"):
+        if not isinstance(controls.get(key), str) or not controls[key].strip():
+            raise ValueError(f"Operational controls are missing '{key}'.")
+
     target = normalize_origin(payload["target"])
     if target not in load_allowed_origins(allowlist):
         raise ValueError("Target is not an exact match in .security/allowed-targets.txt.")
@@ -123,21 +136,21 @@ def validate_scope(
     if environment not in {"staging", "test", "development", "local"}:
         raise ValueError("Environment must be staging, test, development, or local.")
 
-    lengths = {
-        "approved_scope": 1000,
-        "authorization_reference": 256,
-        "approved_by": 256,
-        "owner_contact": 256,
-        "stop_conditions": 1000,
+    limits = {
+        "approved_scope": (payload["approved_scope"], 1000),
+        "approval reference": (approval["reference"], 256),
+        "approver": (approval["approved_by"], 256),
+        "owner contact": (controls["owner_contact"], 256),
+        "stop conditions": (controls["stop_conditions"], 1000),
     }
-    for key, maximum in lengths.items():
-        if len(payload[key].strip()) > maximum:
-            raise ValueError(f"{key} exceeds its maximum length.")
+    for label, (value, maximum) in limits.items():
+        if len(value.strip()) > maximum:
+            raise ValueError(f"{label} exceeds its maximum length.")
     if len(payload["approved_scope"].strip()) < 10:
         raise ValueError("Approved scope must describe the permitted application/API surface.")
-    if payload["authorization_reference"].strip().lower() in {"none", "n/a", "na", "tbd", "unknown"}:
+    if approval["reference"].strip().lower() in {"none", "n/a", "na", "tbd", "unknown"}:
         raise ValueError("Authorization reference must identify written approval.")
-    if len(payload["stop_conditions"].strip()) < 10:
+    if len(controls["stop_conditions"].strip()) < 10:
         raise ValueError("Stop conditions must be specific, not a placeholder.")
 
     start = _parse_utc(payload["window_start"].strip(), "window_start")
@@ -266,13 +279,11 @@ def main() -> int:
             "approved_scope": "APPROVED_SCOPE",
             "approved_api_paths": "APPROVED_API_PATHS",
             "authorization_confirmed": "AUTHORIZATION_CONFIRMED",
-            "authorization_reference": "AUTHORIZATION_REFERENCE",
-            "approved_by": "APPROVED_BY",
+            "approval_record": "APPROVAL_RECORD",
             "environment": "TEST_ENVIRONMENT",
             "window_start": "TEST_WINDOW_START",
             "window_end": "TEST_WINDOW_END",
-            "owner_contact": "OWNER_CONTACT",
-            "stop_conditions": "STOP_CONDITIONS",
+            "operational_controls": "OPERATIONAL_CONTROLS",
         }
         payload = {key: os.environ.get(env_name, "") for key, env_name in env_names.items()}
         scope = validate_scope(payload, args.allowlist)
@@ -290,6 +301,7 @@ def main() -> int:
                 output.write(f"target={scope.target}\n")
                 if schema and paths_regex:
                     output.write(f"schema={schema.relative_to(Path.cwd().resolve()).as_posix()}\n")
+                    output.write(f"paths_regex={paths_regex}\n")
                     output.write(f"paths_regex={paths_regex}\n")
         print(f"Phase 6 scope validation passed for approved {scope.environment} origin.")
         if schema:
