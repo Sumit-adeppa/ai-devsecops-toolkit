@@ -19,8 +19,17 @@ def verify_release_gates(
     commit_sha: str,
     require_container: bool = False,
 ) -> dict[str, str]:
-    if not isinstance(data, dict) or not isinstance(data.get("workflow_runs"), list):
+    if isinstance(data, list):
+        pages = data
+    elif isinstance(data, dict):
+        pages = [data]
+    else:
         raise ValueError("GitHub Actions response must contain workflow_runs.")
+    workflow_runs: list[dict] = []
+    for page in pages:
+        if not isinstance(page, dict) or not isinstance(page.get("workflow_runs"), list):
+            raise ValueError("Every GitHub Actions response page must contain workflow_runs.")
+        workflow_runs.extend(run for run in page["workflow_runs"] if isinstance(run, dict))
     if len(commit_sha) != 40 or any(ch not in "0123456789abcdef" for ch in commit_sha.lower()):
         raise ValueError("Commit SHA must be a full 40-character hexadecimal value.")
 
@@ -29,7 +38,7 @@ def verify_release_gates(
         required.add("Container Security")
 
     latest: dict[str, dict] = {}
-    for run in data["workflow_runs"]:
+    for run in workflow_runs:
         if not isinstance(run, dict):
             continue
         if str(run.get("head_sha", "")).lower() != commit_sha.lower():
