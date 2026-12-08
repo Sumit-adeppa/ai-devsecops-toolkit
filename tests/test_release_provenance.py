@@ -112,7 +112,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
         ):
             result = VERIFY.verify_release(
                 self.archive, self.sbom, checksums, self.output, signature, public_key,
-                "Sumit-adeppa/ai-devsecops-toolkit", "v1.2.3", self.key_fingerprint,
+                "Sumit-adeppa/ai-devsecops-toolkit", "v1.2.3", self.key_fingerprint, "1" * 40,
             )
         self.assertTrue(result["signature_valid"])
         self.assertEqual(result["source_commit"], "1" * 40)
@@ -124,7 +124,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "digest mismatch"):
                 VERIFY.verify_release(
                     self.archive, self.sbom, checksums, self.output, signature, public_key,
-                    "Sumit-adeppa/ai-devsecops-toolkit", "v1.2.3", self.key_fingerprint,
+                    "Sumit-adeppa/ai-devsecops-toolkit", "v1.2.3", self.key_fingerprint, "1" * 40,
                 )
 
     def test_verifier_rejects_wrong_repository_or_tag(self):
@@ -132,12 +132,21 @@ class ReleaseProvenanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "repository"):
             VERIFY.verify_release(
                 self.archive, self.sbom, checksums, self.output, signature, public_key,
-                "someone/else", "v1.2.3", self.key_fingerprint,
+                "someone/else", "v1.2.3", self.key_fingerprint, "1" * 40,
             )
         with self.assertRaisesRegex(ValueError, "tag"):
             VERIFY.verify_release(
                 self.archive, self.sbom, checksums, self.output, signature, public_key,
-                "Sumit-adeppa/ai-devsecops-toolkit", "v2.0.0", self.key_fingerprint,
+                "Sumit-adeppa/ai-devsecops-toolkit", "v2.0.0", self.key_fingerprint, "1" * 40,
+            )
+
+
+    def test_verifier_rejects_unexpected_source_commit(self):
+        public_key, checksums, signature, manifest = self._build_signed_fixture()
+        with self.assertRaisesRegex(ValueError, "source commit"):
+            VERIFY.verify_release(
+                self.archive, self.sbom, checksums, self.output, signature, public_key,
+                "Sumit-adeppa/ai-devsecops-toolkit", "v1.2.3", self.key_fingerprint, "2" * 40,
             )
 
     def test_verifier_requires_independently_supplied_public_key_fingerprint(self):
@@ -145,7 +154,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fingerprint"):
             VERIFY.verify_release(
                 self.archive, self.sbom, checksums, self.output, signature, public_key,
-                "Sumit-adeppa/ai-devsecops-toolkit", "v1.2.3", "b" * 64,
+                "Sumit-adeppa/ai-devsecops-toolkit", "v1.2.3", "b" * 64, "1" * 40,
             )
 
 
