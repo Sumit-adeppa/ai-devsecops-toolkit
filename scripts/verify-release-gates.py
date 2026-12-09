@@ -7,11 +7,13 @@ import json
 import sys
 from pathlib import Path
 
-CORE_WORKFLOWS = {
-    "CI",
-    "Security",
-    "Software Bill of Materials",
+REQUIRED_WORKFLOWS = {
+    "CI": ".github/workflows/ci.yml",
+    "Security": ".github/workflows/security.yml",
+    "Software Bill of Materials": ".github/workflows/sbom.yml",
+    "Container Security": ".github/workflows/container-security.yml",
 }
+MAIN_BRANCH = "main"
 
 
 def verify_release_gates(
@@ -33,9 +35,9 @@ def verify_release_gates(
     if len(commit_sha) != 40 or any(ch not in "0123456789abcdef" for ch in commit_sha.lower()):
         raise ValueError("Commit SHA must be a full 40-character hexadecimal value.")
 
-    required = set(CORE_WORKFLOWS)
-    if require_container:
-        required.add("Container Security")
+    required = set(REQUIRED_WORKFLOWS) if require_container else {
+        "CI", "Security", "Software Bill of Materials"
+    }
 
     latest: dict[str, dict] = {}
     for run in workflow_runs:
@@ -43,10 +45,13 @@ def verify_release_gates(
             continue
         if str(run.get("head_sha", "")).lower() != commit_sha.lower():
             continue
-        if run.get("event") != "push":
+        if run.get("event") != "push" or run.get("head_branch") != MAIN_BRANCH:
             continue
         name = run.get("name")
         if name not in required:
+            continue
+        workflow_path = run.get("path", "").split("@", 1)[0]
+        if workflow_path != REQUIRED_WORKFLOWS[name]:
             continue
         created = run.get("created_at", "")
         if not isinstance(created, str) or not created:
