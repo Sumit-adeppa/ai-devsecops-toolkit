@@ -69,7 +69,7 @@ Private-repository GitHub plan capabilities can differ. This implementation uses
 
 Do not tag an unreviewed feature branch or a commit that is not reachable from `main`.
 
-## Consumer verification
+## Automated release-integrity tests\n\nRun the full repository test suite from the repository root:\n\n```bash\npython -m unittest discover -s tests -v\n```\n\nThe suite includes `tests/test_release_crypto_integration.py`. When OpenSSL is available, this test creates an encrypted, temporary RSA-3072 test key, signs a test checksum manifest, verifies the intact bundle with the offline verifier, and confirms that changing the signed manifest is rejected. The temporary test key is not a production key and is not uploaded or stored in the repository. CI runs this test on the release-integrity branch.\n\nThis test validates the verifier's cryptographic integration; it does not execute the tag-triggered GitHub Release workflow or validate the production Actions secrets and repository settings.\n\n## Consumer verification
 
 Obtain the expected repository, release tag, source commit and signing-key fingerprint independently of the downloaded bundle. In particular, compare the public-key fingerprint with the value communicated through the repository owner's trusted channel.
 
