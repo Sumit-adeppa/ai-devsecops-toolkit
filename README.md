@@ -27,7 +27,7 @@ A private-repository-first DevSecOps toolkit for repeatable CI, defensive applic
 | **Phase 4: Security findings management** | Six-scanner JSON aggregation, severity normalization, exact-match exceptions, consolidated JSON/Markdown reports | `scripts/security_report.py`, `config/security-policy.json` |
 | **Phase 5: Repository hardening** | Read-only GitHub settings audit and administrator hardening guidance | `scripts/audit-repository-hardening.py`, `.github/workflows/repository-hardening.yml` |
 | **Phase 6: DAST and API validation** | Authorization/scope validation, exact-origin allowlisting, passive ZAP, bounded approved-path Schemathesis checks | Merged in PR #15; live validation still requires written authorization |
-| **Phase 7: Release integrity** | RSA-SHA256 signed checksums, release provenance, exact-commit workflow gates, offline consumer verification | Pending review on `phase-7/release-signing-provenance`; not merged |
+| **Phase 7: Release integrity** | RSA-SHA256 signed checksums, release provenance, exact-commit workflow gates, offline consumer verification | Implemented on `phase-7/release-signing-provenance`; CI passed 67 tests including a real OpenSSL signing/verification test. Security scan and signed-tag release validation remain prerequisites; not merged |
 
 ### Security scanners
 
@@ -49,7 +49,7 @@ The Security workflow collects scanner JSON reports and runs the consolidated po
 - **API contract testing:** Schemathesis is manually dispatched, allowlist-gated, and restricted to GET operations with bounded examples, time, workers, and request rate.
 - **DAST:** OWASP ZAP passive baseline workflow is manually dispatched and requires an exact allowlisted origin.
 - **Release integrity in `main`:** The current tag workflow validates that the tagged commit is reachable from `main`, then creates a source archive, SHA-256 checksum manifest, CycloneDX SBOM, and GitHub Release assets. The baseline manifest is unsigned.
-- **Phase 7 release integrity branch:** Adds an RSA-SHA256 signature, provenance manifest, trusted public-key fingerprint comparison, exact-commit CI/security gates, offline verification, and a no-overwrite release guard. These changes are not active on `main` until reviewed and merged.
+- **Phase 7 release integrity branch:** Adds an RSA-SHA256 signature, provenance manifest, trusted public-key fingerprint comparison, exact-commit CI/security gates, offline verification, and a no-overwrite release guard. CI has passed 67 tests, including a real OpenSSL cryptographic round trip. These changes are not active on `main` until reviewed and merged; the tag-triggered release, signing-secret setup, and `v*` tag protections still require maintainer validation.
 - **Local AI review:** Optional Ollama and PR-Agent example configuration is provided. AI output is advisory and must not be granted unattended merge permissions.
 
 ## Phase 5 status and repository hardening
@@ -234,7 +234,7 @@ GitHub plan and permission limitations may prevent the audit from verifying some
 - Container scanning only covers a root-level Dockerfile in the current workflow.
 - CI detects root-level manifests; nested monorepo projects may need dedicated matrix jobs.
 - SBOMs and scanner reports can reveal sensitive inventory and repository details.
-- The release workflow on `main` still publishes an unsigned checksum manifest. The Phase 7 branch adds signature and provenance controls, but those are not active until merged.
+- The release workflow on `main` still publishes an unsigned checksum manifest. The Phase 7 branch adds signature and provenance controls, but those are not active until reviewed and merged. A passing branch CI run does not verify the production signing secrets, GitHub tag rulesets, immutable-release settings, or a real tag-triggered publication.
 - GitHub plan and permission settings affect native security feature availability.
 - Local scripts may report missing scanners as SKIP; skipped tools are not successful checks.
 
