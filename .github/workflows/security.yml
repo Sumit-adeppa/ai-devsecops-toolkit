@@ -2,7 +2,7 @@ name: Security
 
 on:
   push:
-    branches: [main, "feat/**", "fix/**", "chore/**"]
+    branches: [main, "feat/**", "fix/**", "chore/**", "phase-7/**"]
   pull_request:
     branches: [main]
   schedule:
