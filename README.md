@@ -1,243 +1,289 @@
 # AI DevSecOps Toolkit
 
-A private-repository-first DevSecOps toolkit for repeatable CI, defensive application security checks, dependency and infrastructure scanning, software inventory generation, release integrity, repository-hardening audits, and optional local AI-assisted pull-request review.
+A GitHub Actions-based DevSecOps toolkit for continuous integration, application and dependency security scanning, infrastructure checks, software inventory generation, authorized DAST/API validation, repository-hardening audits, and release integrity.
 
-> **Development status:** Phases 1–5 are in `main`. Phase 6 was merged in PR #15; a separately authorized non-production DAST/API run remains outstanding. Phase 7 release signing and provenance are being reviewed on `phase-7/release-signing-provenance` and are **not yet merged**. This README distinguishes merged capabilities from pending Phase 7 work.
+The toolkit combines free and open-source security tools with policy-driven automation. It is designed to provide repeatable checks and useful evidence for developers and maintainers. A green pipeline is not a guarantee that software is secure.
 
-## Project goals
+## Project status
 
-- Detect common insecure source patterns and exposed secrets.
-- Identify known dependency vulnerabilities and infrastructure misconfigurations.
-- Run repeatable CI checks for supported project manifests.
-- Normalize scanner output into a consistent report with a configurable severity gate.
-- Generate CycloneDX software bills of materials (SBOMs).
-- Build and scan a root-level container image when a Dockerfile is present.
-- Provide bounded, manually dispatched API contract checks and a passive DAST baseline for explicitly authorized targets.
-- Audit selected GitHub repository security settings without modifying them.
-- Package reviewed commits with source archives, signed checksums, provenance, and an SBOM.
-- Support optional local AI-assisted pull-request review while retaining human approval and merge control.
+The implementation is maintained on the default `main` branch. **Phases 1–7 have been implemented and merged.** Phase 7 was merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16) on December 9, 2026.
 
-## Capabilities and implementation status
-
-| Phase | Capability | Implementation |
+| Phase | Scope | Status |
 |---|---|---|
-| **Phase 1: CI and baseline security** | Continuous integration and baseline security scanning | GitHub Actions CI and security workflows |
-| **Phase 2: Supply-chain and API security** | CycloneDX SBOM, container image scanning, bounded OpenAPI contract testing | Anchore Syft, Trivy, Schemathesis |
-| **Phase 3: Release governance** | Workflow policy checks, Dependabot for GitHub Actions, tagged release integrity | Python workflow-policy checker, Dependabot configuration, release workflow |
-| **Phase 4: Security findings management** | Six-scanner JSON aggregation, severity normalization, exact-match exceptions, consolidated JSON/Markdown reports | `scripts/security_report.py`, `config/security-policy.json` |
-| **Phase 5: Repository hardening** | Read-only GitHub settings audit and administrator hardening guidance | `scripts/audit-repository-hardening.py`, `.github/workflows/repository-hardening.yml` |
-| **Phase 6: DAST and API validation** | Authorization/scope validation, exact-origin allowlisting, passive ZAP, bounded approved-path Schemathesis checks | Merged in PR #15; live validation still requires written authorization |
-| **Phase 7: Release integrity** | RSA-SHA256 signed checksums, release provenance, exact-commit workflow gates, offline consumer verification | Implemented on `phase-7/release-signing-provenance`; CI passed 67 tests including a real OpenSSL signing/verification test. Security scan and signed-tag release validation remain prerequisites; not merged |
+| **1. CI and baseline security** | GitHub Actions CI, baseline static analysis and secret detection | Implemented in `main` |
+| **2. Supply-chain and API security** | CycloneDX SBOM, container scanning and bounded API contract testing | Implemented in `main` |
+| **3. Release governance** | Workflow policy checks, Dependabot configuration and tagged release workflow | Implemented in `main` |
+| **4. Security findings management** | Six-scanner report aggregation, severity normalization, exact-match exceptions and policy gate | Implemented in `main` |
+| **5. Repository hardening** | Read-only audit of selected GitHub repository controls and administrator guidance | Implemented in `main`; manual settings review remains |
+| **6. DAST and API validation** | Authorization/scope checks, exact-origin allowlisting, passive ZAP and bounded Schemathesis checks | Merged through [PR #15](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/15); live testing still requires written authorization |
+| **7. Release integrity** | RSA-SHA256 signed checksums, release provenance, exact-commit workflow gates, offline verification and no-overwrite publishing | Merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16); production signing setup and controlled release validation remain |
 
-### Security scanners
+**Phase 7 validation:** PR #16 passed all four GitHub Actions checks: CI, Security, Software Bill of Materials and Container Security. CI ran **67 Python unit tests**, including a real OpenSSL RSA-3072 signing/verification integration test that confirms tampering is rejected. The Phase 7 code is merged; a production tag-triggered release has not yet been executed.
 
-| Tool | Purpose | Current behavior |
+The release workflow will fail closed until its signing secrets and trusted fingerprint variable are configured. Repository administrators must also configure and verify release-tag protections and immutable-release settings where supported.
+
+## What the toolkit does
+
+- Runs repository tests and supported root-level project checks in GitHub Actions.
+- Scans source code, Git history, dependencies, container filesystems and infrastructure-as-code.
+- Consolidates scanner output into normalized JSON and Markdown reports.
+- Applies configurable severity thresholds and narrowly scoped, expiring finding exceptions.
+- Generates CycloneDX software bills of materials for repository and container inventory.
+- Runs manually dispatched, bounded DAST/API checks only against explicitly authorized and allowlisted targets.
+- Audits selected GitHub repository security settings without changing them.
+- Packages source and SBOM release assets with signed checksums and provenance.
+- Provides optional local AI-assisted pull-request review as advisory input only.
+
+## Security tooling
+
+| Tool | Purpose | Pipeline behavior |
 |---|---|---|
-| Semgrep Community Edition | Static application security testing | Findings fail the scanner job |
-| Gitleaks | Secret detection across Git history | Redacted output; findings fail the scanner job |
-| OSV-Scanner | Known dependency vulnerabilities | Scans supported manifests and lockfiles |
-| Trivy | Filesystem vulnerabilities, secrets, and misconfiguration | HIGH/CRITICAL findings fail the scanner job |
-| Checkov | Infrastructure-as-code checks | Currently soft-fail during initial adoption; findings still require review |
-| zizmor | GitHub Actions workflow security | Audits workflow definitions |
+| **Semgrep Community Edition** | Static application security testing (SAST) | Scanner findings are reported and treated as blocking according to the security workflow |
+| **Gitleaks** | Secret detection in repository history | Redacted findings; detected secrets fail the scanner job |
+| **OSV-Scanner** | Known dependency vulnerabilities | Scans supported dependency manifests and lockfiles |
+| **Trivy** | Filesystem vulnerabilities, secrets and misconfiguration | HIGH/CRITICAL findings are blocking |
+| **Checkov** | Infrastructure-as-code security checks | Currently configured as soft-fail during adoption; findings still require review |
+| **zizmor** | GitHub Actions workflow security | Audits workflow definitions |
 
-The Security workflow collects scanner JSON reports and runs the consolidated policy gate. The default policy blocks active HIGH and CRITICAL findings. Scanner execution failures, missing or invalid required reports, and invalid or expired exceptions also fail the consolidated job. Checkov's soft-fail setting means its findings must be reviewed separately rather than treated as a blocking gate.
+The Security workflow collects scanner reports and runs the consolidated policy gate. The default policy blocks active HIGH and CRITICAL findings. Scanner failures, missing or invalid required reports, and invalid or expired exceptions cause the consolidated job to fail. Checkov's soft-fail setting means a successful workflow does not by itself establish that IaC findings are absent or resolved.
 
-### Additional integrations
+Related documentation: [Scanner coverage](docs/SCANNERS.md), [Security operations](docs/SECURITY-OPERATIONS.md), [Configuration reference](docs/CONFIGURATION.md).
 
-- **SBOM:** Syft generates CycloneDX JSON repository and container-image inventories.
-- **Container security:** Trivy scans a locally built image when a root-level `Dockerfile` exists. The workflow does not push the image to a registry.
-- **API contract testing:** Schemathesis is manually dispatched, allowlist-gated, and restricted to GET operations with bounded examples, time, workers, and request rate.
-- **DAST:** OWASP ZAP passive baseline workflow is manually dispatched and requires an exact allowlisted origin.
-- **Release integrity in `main`:** The current tag workflow validates that the tagged commit is reachable from `main`, then creates a source archive, SHA-256 checksum manifest, CycloneDX SBOM, and GitHub Release assets. The baseline manifest is unsigned.
-- **Phase 7 release integrity branch:** Adds an RSA-SHA256 signature, provenance manifest, trusted public-key fingerprint comparison, exact-commit CI/security gates, offline verification, and a no-overwrite release guard. CI has passed 67 tests, including a real OpenSSL cryptographic round trip. These changes are not active on `main` until reviewed and merged; the tag-triggered release, signing-secret setup, and `v*` tag protections still require maintainer validation.
-- **Local AI review:** Optional Ollama and PR-Agent example configuration is provided. AI output is advisory and must not be granted unattended merge permissions.
+## GitHub Actions workflows
 
-## Phase 5 status and repository hardening
+| Workflow | Trigger / purpose |
+|---|---|
+| **CI** | Push, pull request and manual. Enforces workflow policy, runs Python unit tests, and detects supported root-level Maven, Gradle, npm, Python and Go manifests. |
+| **Security** | Push, pull request, weekly schedule and manual. Runs the six scanners and consolidated findings/policy job. |
+| **Software Bill of Materials** | Push, pull request and manual. Generates and validates a CycloneDX JSON repository SBOM. |
+| **Container Security** | Push, pull request and manual. Builds and scans a root-level Dockerfile image when present. |
+| **Authorized DAST Baseline** | Manual only. Runs OWASP ZAP passive baseline against an exact allowlisted origin. |
+| **Authorized API Contract Test** | Manual only. Runs bounded Schemathesis checks against an allowlisted target and repository-contained OpenAPI schema. |
+| **Repository Hardening Audit** | Manual and relevant pull-request paths. Runs a read-only GitHub settings audit or validates the audit code path. |
+| **Release** | Version-tag push. Verifies exact-commit workflow gates, creates a source archive and SBOM, generates provenance, signs checksums, verifies the bundle and publishes without replacing an existing release. |
 
-Phase 5 adds a **read-only audit** of selected GitHub repository controls. It reports:
+The CI workflow detects **root-level** manifests. Nested monorepo projects may need explicit workflow matrix entries. Gradle projects require a committed Gradle wrapper, and npm projects require a lockfile for deterministic installation.
 
-- **PASS:** the API returned evidence that a control meets the expected setting.
-- **FAIL:** the API returned evidence that a required control is missing.
-- **REVIEW:** a human decision or manual verification is required.
-- **UNKNOWN:** the workflow token or GitHub plan did not expose enough information to verify the control.
-- **ERROR:** an unexpected API or network failure occurred.
+Workflow definitions in `.github/workflows/` are the executable source of truth. See [Workflow Reference](docs/WORKFLOWS.md).
 
-The audit does not change repository settings. Repository administrators must configure and verify branch protection or rulesets, pull-request requirements, Actions permissions, Dependabot, available secret protections, collaborator access, and release/tag permissions in GitHub Settings.
-
-**Phase 5 should not be described as fully hardened until its completion criteria in [Phase 5: Repository Hardening](docs/PHASE-5-REPOSITORY-HARDENING.md) have been verified.** In particular, UNKNOWN and REVIEW are not PASS, and a successful audit workflow run alone is not proof of completion.
-
-## Repository structure
-
-```text
-.github/
-  scripts/
-  workflows/
-.security/
-config/
-docs/
-scripts/
-tests/
-README.md
-CONTRIBUTING.md
-SECURITY.md
-.gitleaks.toml
-.semgrepignore
-docker-compose.ai.yml
-```
-
-See [docs/README.md](docs/README.md) for the documentation index and phase guides.
-
-## Quick start
+## Getting started
 
 ### Prerequisites
 
-- Git and access to this private GitHub repository.
-- Python 3.10 or newer for the reporting, workflow-policy, and repository-audit utilities.
-- Optional local scanners: Semgrep, Gitleaks, OSV-Scanner, Trivy, Checkov, and zizmor.
+- Git and access to this GitHub repository.
+- Python 3.10 or newer for repository scripts and unit tests.
+- Optional local scanners: Semgrep, Gitleaks, OSV-Scanner, Trivy, Checkov and zizmor.
 - Anchore Syft for local SBOM generation.
 - Docker for container workflows and optional local Ollama.
-- A committed OpenAPI schema and an explicitly authorized staging target only when running API contract tests.
+- OpenSSL for release-signature verification.
+- A reviewed OpenAPI schema and written authorization before running API contract tests.
 
-Install tools from their official project documentation. CI pins selected tool versions in workflow definitions.
+Install tools using their official installation documentation. CI workflow files pin selected third-party Actions and scanner versions.
 
-### Clone
+### Clone the repository
 
 ```bash
 git clone https://github.com/Sumit-adeppa/ai-devsecops-toolkit.git
 cd ai-devsecops-toolkit
 ```
 
-This is a private repository; authenticate with GitHub and confirm repository access.
+### Run local repository checks
 
-### Run local security checks
-
-Windows PowerShell:
-
-```powershell
-./scripts/security-check.ps1
-```
-
-Linux/macOS:
-
-```bash
-bash scripts/security-check.sh
-```
-
-Unavailable tools are reported as `SKIP`. A skipped scanner is not a pass. Install every scanner required for your assessment and rerun.
-
-### Run tests and workflow policy checks
+Run the Python unit tests and workflow policy check from the repository root:
 
 ```bash
 python -m unittest discover -s tests -v
 python .github/scripts/workflow-policy.py
-python -m py_compile scripts/security_report.py scripts/audit-repository-hardening.py
 ```
 
-Run commands from the repository root.
+Compile the main Python utilities:
 
-### Generate a CycloneDX SBOM
+```bash
+python -m py_compile \
+  scripts/security_report.py \
+  scripts/security-report.py \
+  scripts/audit-repository-hardening.py \
+  scripts/create-release-provenance.py \
+  scripts/verify-release.py \
+  scripts/verify-release-gates.py
+```
+
+Run the optional scanner wrapper scripts:
+
+**Windows PowerShell**
+```powershell
+./scripts/security-check.ps1
+```
+
+**Linux/macOS**
+```bash
+bash scripts/security-check.sh
+```
+
+Unavailable local tools may be reported as `SKIP`. A skipped scanner is not a pass. Install the scanner and rerun it when that check is required.
+
+### Generate a repository SBOM
 
 Install Syft first.
 
-PowerShell:
-
+**Windows PowerShell**
 ```powershell
 ./scripts/generate-sbom.ps1
 ```
 
-Linux/macOS:
-
+**Linux/macOS**
 ```bash
 bash scripts/generate-sbom.sh
 ```
 
-Output: `reports/sbom.cdx.json`. Treat SBOMs as potentially sensitive software inventory. Do not commit generated reports unless an explicitly reviewed process requires it.
+The generated file is `reports/sbom.cdx.json`. SBOMs and scanner reports can reveal software inventory and repository details; handle them as potentially sensitive artifacts.
 
-## GitHub Actions workflows
+## Authorized DAST and API testing
 
-| Workflow | Purpose |
-|---|---|
-| CI | Runs repository tests and checks supported root-level Maven, Gradle, npm, Python, and Go manifests |
-| Security | Runs six scanners and consolidates their reports |
-| Software Bill of Materials | Generates and validates a CycloneDX JSON repository SBOM |
-| Container Security | Builds and scans a root-level Dockerfile image when present |
-| Authorized DAST Baseline | Manually runs OWASP ZAP passive baseline against an exact allowlisted origin |
-| Authorized API Contract Test | Manually runs bounded Schemathesis checks against an allowlisted origin and repository-contained OpenAPI schema |
-| Repository Hardening Audit | Manually runs a read-only GitHub repository settings audit; pull requests validate the code path |
-| Release | Validates a version tag against `main` and creates source, checksum, and SBOM release assets |
+Dynamic and API testing must only be run against systems you own or are explicitly authorized to assess.
 
-CI currently detects root-level manifests. Nested projects in a monorepo may require explicit workflow matrix entries. Gradle requires a committed wrapper, and npm requires a lockfile for deterministic installation.
-
-For exact triggers, artifacts, and constraints, see [Workflow Reference](docs/WORKFLOWS.md).
-
-## Authorized API and DAST testing
-
-Dynamic and API testing must only target systems that you own or are explicitly authorized to assess.
-
-1. Obtain written authorization from the system owner.
+1. Obtain written authorization from the system owner, including the approved environment and testing window.
 2. Prefer a dedicated staging environment with synthetic data.
-3. Add only the exact approved origin to `.security/allowed-targets.txt` through a reviewed change.
-4. For API contract checks, commit the reviewed OpenAPI JSON/YAML schema inside the repository.
-5. Manually dispatch the appropriate workflow and monitor its bounded run.
+3. Add only the exact approved origin to `.security/allowed-targets.txt` in a reviewed change.
+4. For API contract testing, include the reviewed OpenAPI JSON/YAML schema in the repository and define the approved API paths/scope required by the workflow.
+5. Manually dispatch the relevant workflow and monitor its bounded execution.
 
-The current ZAP workflow is passive baseline only. Schemathesis uses bounded GET-only operations. These workflows still send network requests; an allowlist entry is a technical guardrail, not proof of authorization. Do not test arbitrary production or third-party systems.
+The ZAP workflow is a **passive baseline**, not a full penetration test or authenticated DAST. Schemathesis uses bounded GET-only operations. These workflows still send network requests; an allowlist is a technical guardrail, not proof of authorization. Do not test arbitrary production or third-party systems.
+
+See [DAST and API testing](docs/DAST-API-TESTING.md) and [Phase 6 readiness](docs/PHASE-6-READINESS.md).
+
+## Phase 7: signed release integrity
+
+The Phase 7 release workflow is defined in `.github/workflows/release.yml`. It is triggered by a version-tag push. The tag must match `vMAJOR.MINOR.PATCH` (with an optional prerelease suffix) and point to a commit reachable from `main`.
+
+Before publishing, the workflow requires successful push workflow runs for the **exact tagged commit**: CI, Security and Software Bill of Materials. Container Security is also required when a root-level `Dockerfile` exists.
+
+The workflow then:
+
+1. Creates a source archive from the exact tagged commit.
+2. Generates a CycloneDX SBOM from the extracted source archive.
+3. Generates `release-provenance.json` binding the repository, tag, source commit, workflow identity, builder run and artifact digests.
+4. Signs `SHA256SUMS` using an encrypted RSA private key of at least 3072 bits.
+5. Compares the derived public-key fingerprint to a separately configured repository Actions variable.
+6. Verifies the checksum manifest, signature, provenance, expected repository/tag/commit, SBOM and trusted public-key fingerprint.
+7. Refuses to publish when a GitHub Release already exists for the tag.
+
+### Release assets
+
+| Asset | Purpose |
+|---|---|
+| `ai-devsecops-toolkit-TAG.tar.gz` | Source archive for the exact tagged commit |
+| `sbom.cdx.json` | CycloneDX SBOM for the packaged source |
+| `release-provenance.json` | Release identity, builder metadata and subject digests |
+| `release-signing-public.pem` | Public key corresponding to the release signing key |
+| `SHA256SUMS` | SHA-256 checksums for the archive, SBOM, provenance and public key |
+| `SHA256SUMS.sig` | RSA-SHA256 detached signature over `SHA256SUMS` |
+
+### One-time GitHub signing configuration
+
+A repository maintainer must configure the following values before the first signed release:
+
+| GitHub Actions setting | Name | Contents |
+|---|---|---|
+| Secret | `RELEASE_SIGNING_PRIVATE_KEY` | Encrypted PEM private key (RSA 3072-bit or 4096-bit) |
+| Secret | `RELEASE_SIGNING_KEY_PASSPHRASE` | Passphrase protecting the private key |
+| Repository variable | `RELEASE_SIGNING_KEY_SHA256` | SHA-256 fingerprint of the public key's DER encoding |
+
+Keep the private key and passphrase out of the repository, source archive, release assets, issues and pull-request discussions. Independently communicate and retain the expected public-key fingerprint through a trusted channel. Consumers must not trust a public key solely because it accompanies the downloaded release.
+
+Also configure and verify a `v*` tag ruleset that limits who can create release tags and prevents tag updates/deletion where supported. Enable GitHub immutable releases where available for the repository and plan. The workflow's no-overwrite check does not replace these GitHub Settings controls.
+
+### Verify a downloaded release
+
+Obtain the expected repository, tag, full source commit SHA and trusted key fingerprint independently of the downloaded release bundle. Download all six release assets into one directory, then run the verifier from a trusted copy of the repository:
+
+```bash
+python scripts/verify-release.py \
+  --archive ai-devsecops-toolkit-v1.2.3.tar.gz \
+  --sbom sbom.cdx.json \
+  --checksums SHA256SUMS \
+  --provenance release-provenance.json \
+  --signature SHA256SUMS.sig \
+  --public-key release-signing-public.pem \
+  --expected-repository Sumit-adeppa/ai-devsecops-toolkit \
+  --expected-tag v1.2.3 \
+  --expected-commit FULL_40_CHARACTER_COMMIT_SHA \
+  --expected-key-sha256 TRUSTED_64_CHARACTER_PUBLIC_KEY_FINGERPRINT
+```
+
+Replace the example tag, commit and fingerprint with values obtained independently. Verification fails when the signature, checksum set, artifact digest, provenance identity, source commit or trusted fingerprint does not match. A valid signature proves that the bundle matches the signing key and expected metadata; it does not prove that the source code is free from vulnerabilities.
+
+The repository test suite includes a real OpenSSL RSA-3072 integration test that signs and verifies a test bundle and confirms that a modified checksum manifest is rejected. The test uses a temporary test key; it does not use or require the production release key.
+
+See [Release Operations](docs/RELEASE-OPERATIONS.md) for key generation, setup, release publishing, consumer verification, rotation and incident response.
+
+## Repository hardening
+
+Phase 5 includes a **read-only** audit of selected GitHub repository settings. The audit does not modify settings and may classify evidence as:
+
+- **PASS:** the API returned evidence that the control meets the expected setting.
+- **FAIL:** the API returned evidence that a required control is missing.
+- **REVIEW:** a human decision or manual verification is required.
+- **UNKNOWN:** permissions or GitHub plan limitations prevented verification.
+- **ERROR:** an unexpected API or network failure occurred.
+
+Configure and manually verify the relevant settings in GitHub, including:
+
+- Protect `main` with a branch rule or ruleset.
+- Require pull requests and suitable status checks.
+- Configure review and conversation-resolution requirements for the maintainer model.
+- Restrict force pushes and branch deletion.
+- Keep Actions default token permissions read-only and prevent Actions from approving pull requests.
+- Enable available Dependabot and secret-protection features.
+- Restrict who can create release tags and publish releases.
+- Review collaborators, access tokens and repository secrets periodically.
+- Configure `v*` tag protection and immutable releases where supported.
+
+**UNKNOWN** and **REVIEW** are not PASS. A successful audit workflow run alone does not prove that repository settings are hardened. See [Phase 5: Repository Hardening](docs/PHASE-5-REPOSITORY-HARDENING.md).
 
 ## Documentation
 
-Start with [Project Documentation](docs/README.md).
+Start with the [Project Documentation index](docs/README.md).
 
-- [Project overview](docs/PROJECT-OVERVIEW.md)
-- [Architecture and data flows](docs/ARCHITECTURE.md)
-- [Getting started](docs/GETTING-STARTED.md)
-- [Workflow reference](docs/WORKFLOWS.md)
-- [Configuration reference](docs/CONFIGURATION.md)
-- [Scanner coverage](docs/SCANNERS.md)
-- [Security operations](docs/SECURITY-OPERATIONS.md)
-- [Operating procedures](docs/OPERATING-PROCEDURES.md)
-- [Threat model](docs/THREAT-MODEL.md)
-- [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [Phase 2: Supply-chain and API security](docs/PHASE-2-SUPPLY-CHAIN-API-TESTING.md)
-- [Phase 3: Release governance](docs/PHASE-3-RELEASE-GOVERNANCE.md)
-- [Phase 4: Security findings management](docs/PHASE-4-SECURITY-FINDINGS.md)
-- [Phase 5: Repository hardening](docs/PHASE-5-REPOSITORY-HARDENING.md)
-- [Phase 6: DAST/API readiness](docs/PHASE-6-READINESS.md)
-- [Phase 7: Release operations](docs/RELEASE-OPERATIONS.md)
-- [Phase 7: Release integrity audit](docs/PHASE-7-RELEASE-INTEGRITY-AUDIT.md)
-- [Local AI pull-request review](docs/LOCAL-AI-PR-REVIEW.md)
-- [Contribution guide](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-
-## Repository hardening checklist
-
-Configure and verify these controls in GitHub Settings:
-
-- [ ] Protect `main` with a branch rule or ruleset.
-- [ ] Require pull requests and suitable status checks.
-- [ ] Configure review and conversation-resolution requirements appropriate to the maintainer model.
-- [ ] Restrict force pushes and branch deletion.
-- [ ] Keep Actions default token permissions read-only.
-- [ ] Prevent Actions from approving pull requests.
-- [ ] Enable Dependabot alerts/security updates and available secret protections.
-- [ ] Restrict who can create release tags and publish releases.
-- [ ] Review collaborators, tokens, and environment secrets periodically.
-- [ ] Rerun the read-only Phase 5 audit and investigate every FAIL, REVIEW, UNKNOWN, or ERROR.
-
-GitHub plan and permission limitations may prevent the audit from verifying some controls. Verify unresolved items directly in Settings. See [Phase 5 documentation](docs/PHASE-5-REPOSITORY-HARDENING.md).
+| Guide | Contents |
+|---|---|
+| [Project overview](docs/PROJECT-OVERVIEW.md) | Purpose, capabilities, phase status and non-goals |
+| [Architecture](docs/ARCHITECTURE.md) | Components, trust boundaries and data flows |
+| [Getting started](docs/GETTING-STARTED.md) | Prerequisites, local setup and first checks |
+| [Workflow reference](docs/WORKFLOWS.md) | Workflow triggers, jobs, permissions and artifacts |
+| [Configuration reference](docs/CONFIGURATION.md) | Policy, allowlist and scanner configuration |
+| [Scanner coverage](docs/SCANNERS.md) | Scanner coverage, formats and limitations |
+| [Security operations](docs/SECURITY-OPERATIONS.md) | Finding triage, exceptions, SBOMs and repository audit |
+| [Operating procedures](docs/OPERATING-PROCEDURES.md) | Pull requests, workflow failures and evidence handling |
+| [Threat model](docs/THREAT-MODEL.md) | Assets, trust boundaries, threats and mitigations |
+| [DAST/API testing](docs/DAST-API-TESTING.md) | Authorization, allowlisting, ZAP and Schemathesis |
+| [Phase 2](docs/PHASE-2-SUPPLY-CHAIN-API-TESTING.md) | Supply-chain and API test implementation |
+| [Phase 3](docs/PHASE-3-RELEASE-GOVERNANCE.md) | Workflow policy and release governance |
+| [Phase 4](docs/PHASE-4-SECURITY-FINDINGS.md) | Security finding aggregation and policy gates |
+| [Phase 5](docs/PHASE-5-REPOSITORY-HARDENING.md) | Read-only repository hardening audit |
+| [Phase 6](docs/PHASE-6-READINESS.md) | DAST/API controls and operational prerequisites |
+| [Phase 7 audit](docs/PHASE-7-RELEASE-INTEGRITY-AUDIT.md) | Release integrity findings, remediation and remaining validation |
+| [Release operations](docs/RELEASE-OPERATIONS.md) | Signing setup, publishing, verification and key rotation |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Common failures and diagnostics |
+| [Contribution guide](CONTRIBUTING.md) | Contribution workflow and expectations |
+| [Security policy](SECURITY.md) | Vulnerability reporting |
 
 ## Limitations
 
-- A green scan does not prove that an application or repository is secure.
-- Scanner coverage depends on supported file formats, manifests, rules, and tool versions.
-- Checkov is currently soft-fail; review its findings rather than interpreting job success as a clean IaC result.
-- Passive ZAP is not authenticated DAST or a full penetration test.
+- Passing CI or security scans does not prove that an application or repository is secure.
+- Scanner coverage depends on supported file formats, manifests, rules and tool versions.
+- Checkov is currently soft-fail; its findings require separate review.
+- A passive ZAP baseline is not authenticated DAST or a full penetration test.
 - GET-only API testing can still trigger side effects if an API violates HTTP semantics.
-- Container scanning only covers a root-level Dockerfile in the current workflow.
-- CI detects root-level manifests; nested monorepo projects may need dedicated matrix jobs.
+- Container scanning covers a root-level Dockerfile in the current workflow.
+- CI detects root-level manifests; nested projects may require explicit workflow configuration.
 - SBOMs and scanner reports can reveal sensitive inventory and repository details.
-- The release workflow on `main` still publishes an unsigned checksum manifest. The Phase 7 branch adds signature and provenance controls, but those are not active until reviewed and merged. A passing branch CI run does not verify the production signing secrets, GitHub tag rulesets, immutable-release settings, or a real tag-triggered publication.
-- GitHub plan and permission settings affect native security feature availability.
-- Local scripts may report missing scanners as SKIP; skipped tools are not successful checks.
+- Production release signing requires administrator-configured secrets, a trusted public-key fingerprint, tag protections and a controlled end-to-end test.
+- GitHub plan and permission settings affect which native repository security features are available.
+- Local scripts may report missing tools as `SKIP`; skipped tools are not successful checks.
 
 ## Security and contributions
 
-Read [SECURITY.md](SECURITY.md) for vulnerability reporting and [CONTRIBUTING.md](CONTRIBUTING.md) before proposing changes. Never commit credentials, private keys, test tokens, production data, or raw scanner reports. Only test systems you own or are explicitly authorized to assess.
+Read [SECURITY.md](SECURITY.md) for vulnerability reporting and [CONTRIBUTING.md](CONTRIBUTING.md) before proposing changes.
+
+Never commit credentials, private keys, passphrases, test tokens, production data or raw scanner reports. Only test systems you own or are explicitly authorized to assess.
