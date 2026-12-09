@@ -136,21 +136,13 @@ jobs:
           fi
           echo "Public signing key matches the configured trust fingerprint."
 
-      - name: Generate provenance, checksums, and signature
+      - name: Generate provenance and checksum manifest
         env:
-          RELEASE_SIGNING_PRIVATE_KEY: ${{ secrets.RELEASE_SIGNING_PRIVATE_KEY }}
-          RELEASE_SIGNING_KEY_PASSPHRASE: ${{ secrets.RELEASE_SIGNING_KEY_PASSPHRASE }}
           RELEASE_SIGNING_KEY_SHA256: ${{ vars.RELEASE_SIGNING_KEY_SHA256 }}
           SYFT_VERSION: v1.54.1
         shell: bash
         run: |
           set -euo pipefail
-          set +x
-          key_file="$RUNNER_TEMP/release-signing-private.pem"
-          trap 'rm -f "$key_file"' EXIT
-          umask 077
-          printf '%s\n' "$RELEASE_SIGNING_PRIVATE_KEY" > "$key_file"
-          chmod 600 "$key_file"
           python scripts/create-release-provenance.py \
             --archive "dist/ai-devsecops-toolkit-$GITHUB_REF_NAME.tar.gz" \
             --sbom dist/sbom.cdx.json \
@@ -163,6 +155,22 @@ jobs:
               release-provenance.json \
               release-signing-public.pem > SHA256SUMS
           )
+
+      - name: Sign checksum manifest
+        env:
+          RELEASE_SIGNING_PRIVATE_KEY: ${{ secrets.RELEASE_SIGNING_PRIVATE_KEY }}
+          RELEASE_SIGNING_KEY_PASSPHRASE: ${{ secrets.RELEASE_SIGNING_KEY_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          : "${RELEASE_SIGNING_PRIVATE_KEY:?Missing GitHub secret RELEASE_SIGNING_PRIVATE_KEY}"
+          : "${RELEASE_SIGNING_KEY_PASSPHRASE:?Missing GitHub secret RELEASE_SIGNING_KEY_PASSPHRASE}"
+          key_file="$RUNNER_TEMP/release-signing-private.pem"
+          trap 'rm -f "$key_file"' EXIT
+          umask 077
+          printf '%s\n' "$RELEASE_SIGNING_PRIVATE_KEY" > "$key_file"
+          chmod 600 "$key_file"
           openssl dgst -sha256 \
             -sign "$key_file" \
             -passin env:RELEASE_SIGNING_KEY_PASSPHRASE \
