@@ -7,6 +7,11 @@ import json
 import sys
 from pathlib import Path
 
+CORE_WORKFLOWS = {
+    "CI",
+    "Security",
+    "Software Bill of Materials",
+}
 REQUIRED_WORKFLOWS = {
     "CI": ".github/workflows/ci.yml",
     "Security": ".github/workflows/security.yml",
@@ -35,9 +40,7 @@ def verify_release_gates(
     if len(commit_sha) != 40 or any(ch not in "0123456789abcdef" for ch in commit_sha.lower()):
         raise ValueError("Commit SHA must be a full 40-character hexadecimal value.")
 
-    required = set(REQUIRED_WORKFLOWS) if require_container else {
-        "CI", "Security", "Software Bill of Materials"
-    }
+    required = set(REQUIRED_WORKFLOWS) if require_container else set(CORE_WORKFLOWS)
 
     latest: dict[str, dict] = {}
     for run in workflow_runs:
