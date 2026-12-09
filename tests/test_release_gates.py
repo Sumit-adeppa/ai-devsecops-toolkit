@@ -20,9 +20,17 @@ class ReleaseGateTests(unittest.TestCase):
             "Software Bill of Materials",
             "Container Security",
         ]
+        workflow_paths = {
+            "CI": ".github/workflows/ci.yml@refs/heads/main",
+            "Security": ".github/workflows/security.yml@refs/heads/main",
+            "Software Bill of Materials": ".github/workflows/sbom.yml@refs/heads/main",
+            "Container Security": ".github/workflows/container-security.yml@refs/heads/main",
+        }
         self.runs = [
             {
                 "name": name,
+                "path": workflow_paths[name],
+                "head_branch": "main",
                 "head_sha": self.commit,
                 "event": "push",
                 "status": "completed",
@@ -72,6 +80,22 @@ class ReleaseGateTests(unittest.TestCase):
                 dict(run, event="pull_request") for run in self.runs
             ]
         }
+        with self.assertRaisesRegex(ValueError, "Missing push workflow"):
+            GATES.verify_release_gates(data, self.commit)
+
+    def test_ignores_successful_workflow_from_feature_branch(self):
+        data = {"workflow_runs": [
+            dict(run, head_branch="feature/some-change") for run in self.runs
+        ]}
+        with self.assertRaisesRegex(ValueError, "Missing push workflow"):
+            GATES.verify_release_gates(data, self.commit)
+
+    def test_ignores_wrong_workflow_file_with_same_display_name(self):
+        data = {"workflow_runs": [
+            dict(run, path=".github/workflows/untrusted.yml@refs/heads/main")
+            if run["name"] == "CI" else run
+            for run in self.runs
+        ]}
         with self.assertRaisesRegex(ValueError, "Missing push workflow"):
             GATES.verify_release_gates(data, self.commit)
 
