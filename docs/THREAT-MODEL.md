@@ -25,7 +25,11 @@
 | Malicious PR content influencing automation | No privileged write token in CI; review all untrusted code and AI output |
 | Unauthorized DAST | Manual dispatch, exact-origin allowlist, passive baseline only |
 | Local model endpoint exposed | Ollama bound to loopback |
+| Release archive/SBOM replaced or modified | RSA-SHA256 signature over checksums, provenance bound to the tag/source commit, and consumer verification against an independently trusted fingerprint |
+| Release assets overwritten for a reused tag | Release workflow refuses existing releases; maintainers must also protect `v*` tags and configure immutable releases where available |
 | Scanner false negatives | Multiple scanners, manual review, explicit scope and limitations |
 
 ## Residual risks
 Static and dependency scanners can miss logic flaws, authorization bugs, runtime issues, and vulnerabilities outside their databases/rules. The baseline DAST workflow is unauthenticated and passive. Security owners must define application-specific threat models, test accounts, and an approved active-testing plan separately.
+
+Release signing depends on the confidentiality of the private key, restricted control over Actions secrets and release workflows, and independent trust in the public-key fingerprint. A public key downloaded from the same release is not a trust anchor. GitHub tag rulesets and immutable-release settings must be verified by an administrator; the workflow's no-overwrite check does not enforce those Settings controls.

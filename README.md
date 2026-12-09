@@ -2,7 +2,7 @@
 
 A private-repository-first DevSecOps toolkit for repeatable CI, defensive application security checks, dependency and infrastructure scanning, software inventory generation, release integrity, repository-hardening audits, and optional local AI-assisted pull-request review.
 
-> **Development status:** This README documents the implemented toolkit through **Phase 5**. Phase 5 includes a read-only repository settings audit and guidance for manual GitHub configuration. Do not interpret a successful audit workflow as proof that all repository settings are hardened. This README intentionally stops at Phase 5.
+> **Development status:** Phases 1–5 are in `main`. Phase 6 was merged in PR #15; a separately authorized non-production DAST/API run remains outstanding. Phase 7 release signing and provenance are being reviewed on `phase-7/release-signing-provenance` and are **not yet merged**. This README distinguishes merged capabilities from pending Phase 7 work.
 
 ## Project goals
 
@@ -14,10 +14,10 @@ A private-repository-first DevSecOps toolkit for repeatable CI, defensive applic
 - Build and scan a root-level container image when a Dockerfile is present.
 - Provide bounded, manually dispatched API contract checks and a passive DAST baseline for explicitly authorized targets.
 - Audit selected GitHub repository security settings without modifying them.
-- Package reviewed commits with source archives, checksums, and an SBOM.
+- Package reviewed commits with source archives, signed checksums, provenance, and an SBOM.
 - Support optional local AI-assisted pull-request review while retaining human approval and merge control.
 
-## Implemented capabilities through Phase 5
+## Capabilities and implementation status
 
 | Phase | Capability | Implementation |
 |---|---|---|
@@ -26,6 +26,8 @@ A private-repository-first DevSecOps toolkit for repeatable CI, defensive applic
 | **Phase 3: Release governance** | Workflow policy checks, Dependabot for GitHub Actions, tagged release integrity | Python workflow-policy checker, Dependabot configuration, release workflow |
 | **Phase 4: Security findings management** | Six-scanner JSON aggregation, severity normalization, exact-match exceptions, consolidated JSON/Markdown reports | `scripts/security_report.py`, `config/security-policy.json` |
 | **Phase 5: Repository hardening** | Read-only GitHub settings audit and administrator hardening guidance | `scripts/audit-repository-hardening.py`, `.github/workflows/repository-hardening.yml` |
+| **Phase 6: DAST and API validation** | Authorization/scope validation, exact-origin allowlisting, passive ZAP, bounded approved-path Schemathesis checks | Merged in PR #15; live validation still requires written authorization |
+| **Phase 7: Release integrity** | RSA-SHA256 signed checksums, release provenance, exact-commit workflow gates, offline consumer verification | Implemented on `phase-7/release-signing-provenance`; CI passed 67 tests including a real OpenSSL signing/verification test. Security scan and signed-tag release validation remain prerequisites; not merged |
 
 ### Security scanners
 
@@ -46,7 +48,8 @@ The Security workflow collects scanner JSON reports and runs the consolidated po
 - **Container security:** Trivy scans a locally built image when a root-level `Dockerfile` exists. The workflow does not push the image to a registry.
 - **API contract testing:** Schemathesis is manually dispatched, allowlist-gated, and restricted to GET operations with bounded examples, time, workers, and request rate.
 - **DAST:** OWASP ZAP passive baseline workflow is manually dispatched and requires an exact allowlisted origin.
-- **Release integrity:** The tag workflow validates that the tagged commit is reachable from `main`, then creates a source archive, SHA-256 checksum manifest, CycloneDX SBOM, and GitHub Release assets.
+- **Release integrity in `main`:** The current tag workflow validates that the tagged commit is reachable from `main`, then creates a source archive, SHA-256 checksum manifest, CycloneDX SBOM, and GitHub Release assets. The baseline manifest is unsigned.
+- **Phase 7 release integrity branch:** Adds an RSA-SHA256 signature, provenance manifest, trusted public-key fingerprint comparison, exact-commit CI/security gates, offline verification, and a no-overwrite release guard. CI has passed 67 tests, including a real OpenSSL cryptographic round trip. These changes are not active on `main` until reviewed and merged; the tag-triggered release, signing-secret setup, and `v*` tag protections still require maintainer validation.
 - **Local AI review:** Optional Ollama and PR-Agent example configuration is provided. AI output is advisory and must not be granted unattended merge permissions.
 
 ## Phase 5 status and repository hardening
@@ -197,6 +200,9 @@ Start with [Project Documentation](docs/README.md).
 - [Phase 3: Release governance](docs/PHASE-3-RELEASE-GOVERNANCE.md)
 - [Phase 4: Security findings management](docs/PHASE-4-SECURITY-FINDINGS.md)
 - [Phase 5: Repository hardening](docs/PHASE-5-REPOSITORY-HARDENING.md)
+- [Phase 6: DAST/API readiness](docs/PHASE-6-READINESS.md)
+- [Phase 7: Release operations](docs/RELEASE-OPERATIONS.md)
+- [Phase 7: Release integrity audit](docs/PHASE-7-RELEASE-INTEGRITY-AUDIT.md)
 - [Local AI pull-request review](docs/LOCAL-AI-PR-REVIEW.md)
 - [Contribution guide](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
@@ -228,7 +234,7 @@ GitHub plan and permission limitations may prevent the audit from verifying some
 - Container scanning only covers a root-level Dockerfile in the current workflow.
 - CI detects root-level manifests; nested monorepo projects may need dedicated matrix jobs.
 - SBOMs and scanner reports can reveal sensitive inventory and repository details.
-- Release checksums detect changes relative to the manifest but do not independently authenticate the publisher.
+- The release workflow on `main` still publishes an unsigned checksum manifest. The Phase 7 branch adds signature and provenance controls, but those are not active until reviewed and merged. A passing branch CI run does not verify the production signing secrets, GitHub tag rulesets, immutable-release settings, or a real tag-triggered publication.
 - GitHub plan and permission settings affect native security feature availability.
 - Local scripts may report missing scanners as SKIP; skipped tools are not successful checks.
 
