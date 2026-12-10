@@ -1,0 +1,83 @@
+name: Security Posture Monitoring
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/phase8_posture.py"
+      - "config/repository-security-baseline.json"
+      - "tests/test_phase8_posture.py"
+      - ".github/workflows/security-posture.yml"
+      - ".github/scripts/workflow-policy.py"
+      - "docs/PHASE-8-SECURITY-POSTURE-MONITORING.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-posture-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    name: Validate posture audit and baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Validate Python syntax and baseline JSON
+        run: |
+          python -m py_compile scripts/phase8_posture.py tests/test_phase8_posture.py
+          python -m json.tool config/repository-security-baseline.json > /dev/null
+
+      - name: Run Phase 8 posture tests
+        run: python -m unittest discover -s tests -p 'test_phase8_posture.py' -v
+
+      - name: Enforce workflow security policy
+        run: python .github/scripts/workflow-policy.py
+
+  audit:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: Read-only repository security posture audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      administration: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Validate posture audit inputs
+        run: |
+          python -m py_compile scripts/phase8_posture.py
+          python -m json.tool config/repository-security-baseline.json > /dev/null
+
+      - name: Evaluate repository security posture
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AUDIT_POLICY: config/repository-security-baseline.json
+          AUDIT_OUTPUT: reports/phase-8-security-posture.json
+        run: python scripts/phase8_posture.py
+
+      - name: Upload posture evidence
+        if: always() && hashFiles('reports/phase-8-security-posture.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: phase-8-security-posture
+          path: reports/phase-8-security-posture.json
+          if-no-files-found: error
+          retention-days: 30
