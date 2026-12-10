@@ -28,6 +28,9 @@
 | Release archive/SBOM replaced or modified | RSA-SHA256 signature over checksums, provenance bound to the tag/source commit, and consumer verification against an independently trusted fingerprint |
 | Release assets overwritten for a reused tag | Release workflow refuses existing releases; maintainers must also protect `v*` tags and configure immutable releases where available |
 | Scanner false negatives | Multiple scanners, manual review, explicit scope and limitations |
+| Repository ruleset drift | Versioned Phase 8 baseline, scheduled read-only ruleset evaluation, JSON evidence and maintainer review |
+
+Repository posture monitoring depends on accurate policy-as-code, sufficient read-only API permissions and human review of REVIEW/UNKNOWN results. It is a drift detector for repository rulesets, not automatic remediation or a replacement for the Phase 5 classic branch-protection audit.
 
 ## Residual risks
 Static and dependency scanners can miss logic flaws, authorization bugs, runtime issues, and vulnerabilities outside their databases/rules. The baseline DAST workflow is unauthenticated and passive. Security owners must define application-specific threat models, test accounts, and an approved active-testing plan separately.
