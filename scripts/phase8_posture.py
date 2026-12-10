@@ -22,7 +22,6 @@ ALLOWED_RULES = {
     "pull_request",
     "deletion",
     "non_fast_forward",
-    "required_conversation_resolution",
     "required_status_checks",
 }
 
@@ -83,6 +82,8 @@ def load_policy_object(policy):
         value = branch.get(field)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ValueError(f"default_branch.{field} must be a non-negative integer.")
+    if not isinstance(branch.get("require_conversation_resolution"), bool):
+        raise ValueError("default_branch.require_conversation_resolution must be boolean.")
     if not isinstance(branch.get("flag_always_bypass_as_review"), bool):
         raise ValueError("default_branch.flag_always_bypass_as_review must be boolean.")
     return policy
@@ -178,6 +179,14 @@ def evaluate_rulesets(rulesets, default_branch, policy):
                 approval_values.append(value)
     observed_approvals = max(approval_values, default=0)
 
+    # GitHub models conversation resolution as a pull_request rule parameter,
+    # not as a separate ruleset rule type.
+    conversation_resolution_required = any(
+        rule.get("type") == "pull_request"
+        and (rule.get("parameters") or {}).get("required_review_thread_resolution") is True
+        for rule in entries
+    )
+
     status_contexts = set()
     for rule in entries:
         if rule.get("type") != "required_status_checks":
@@ -197,6 +206,10 @@ def evaluate_rulesets(rulesets, default_branch, policy):
     if observed_approvals < minimum_approvals:
         missing_requirements.append(
             f"approving reviews: expected at least {minimum_approvals}, observed {observed_approvals}"
+        )
+    if branch_policy["require_conversation_resolution"] and not conversation_resolution_required:
+        missing_requirements.append(
+            "conversation resolution: expected required_review_thread_resolution=true, observed false"
         )
     if len(status_contexts) < minimum_checks:
         missing_requirements.append(
@@ -230,6 +243,8 @@ def evaluate_rulesets(rulesets, default_branch, policy):
         "missing_rules": missing_rules,
         "minimum_approving_reviews": minimum_approvals,
         "observed_approving_reviews": observed_approvals,
+        "require_conversation_resolution": branch_policy["require_conversation_resolution"],
+        "conversation_resolution_enabled": conversation_resolution_required,
         "minimum_required_status_checks": minimum_checks,
         "observed_required_status_checks": sorted(status_contexts),
         "always_bypass_actors": bypass_actors,
