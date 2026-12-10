@@ -11,7 +11,6 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote
 
 API = "https://api.github.com"
 REPO = os.environ.get("GITHUB_REPOSITORY", "").strip()
@@ -135,6 +134,16 @@ def ruleset_applies(ruleset, default_branch):
 def evaluate_rulesets(rulesets, default_branch, policy):
     if not isinstance(rulesets, list):
         return "ERROR", {"message": "Ruleset listing must be a JSON array."}
+    for item in rulesets:
+        if not isinstance(item, dict):
+            return "UNKNOWN", {"message": "Ruleset entry was not a JSON object."}
+        if item.get("target") == "branch" and item.get("enforcement") == "active":
+            ref_name = (item.get("conditions") or {}).get("ref_name")
+            if not isinstance(ref_name, dict) or not isinstance(ref_name.get("include"), list):
+                return "UNKNOWN", {
+                    "message": "An active branch ruleset did not expose valid branch selector conditions.",
+                    "ruleset": {"id": item.get("id"), "name": item.get("name")},
+                }
     matching = [item for item in rulesets if ruleset_applies(item, default_branch)]
     if not matching:
         return "FAIL", {
@@ -205,8 +214,15 @@ def evaluate_rulesets(rulesets, default_branch, policy):
         )
 
     bypass_actors = []
+    bypass_visibility_unknown = False
     for item in matching:
-        for actor in item.get("bypass_actors") or []:
+        actors = item.get("bypass_actors")
+        if not isinstance(actors, list):
+            # GitHub hides this field unless the caller has write access to
+            # the ruleset. Do not confuse an omitted field with an empty list.
+            bypass_visibility_unknown = True
+            continue
+        for actor in actors:
             if isinstance(actor, dict) and actor.get("bypass_mode") == "always":
                 bypass_actors.append({
                     "actor_id": actor.get("actor_id"),
@@ -227,27 +243,45 @@ def evaluate_rulesets(rulesets, default_branch, policy):
         "minimum_required_status_checks": minimum_checks,
         "observed_required_status_checks": sorted(status_contexts),
         "always_bypass_actors": bypass_actors,
+        "bypass_actor_visibility": (
+            "not_exposed_to_read_only_caller" if bypass_visibility_unknown else "visible"
+        ),
         "missing_requirements": missing_requirements,
     }
     if missing_rules or missing_requirements:
         return "FAIL", details
-    if bypass_actors and branch_policy["flag_always_bypass_as_review"]:
-        details["message"] = "Always-bypass actors require maintainer review."
+    if branch_policy["flag_always_bypass_as_review"] and (
+        bypass_actors or bypass_visibility_unknown
+    ):
+        details["message"] = (
+            "Always-bypass actors are configured and require maintainer review."
+            if bypass_actors
+            else "GitHub did not expose bypass actors to this read-only caller; review this setting in repository Settings."
+        )
         return "REVIEW", details
     return "PASS", details
 
 
 def inspect_rulesets(api, repository, default_branch, policy):
-    status, summaries = api.get(f"/repos/{repository}/rulesets?includes_parents=false&per_page=100")
-    if status != 200:
-        state = "UNKNOWN" if status in (401, 403, 404) else "ERROR"
-        return state, {"http_status": status, "response": summaries}
-    if not isinstance(summaries, list):
-        return "ERROR", {"message": "Ruleset list response was not an array."}
-    if len(summaries) == 100:
-        return "UNKNOWN", {
-            "message": "The first 100 rulesets were returned; pagination is required before evaluating the complete set."
-        }
+    summaries = []
+    page = 1
+    while True:
+        status, page_items = api.get(
+            f"/repos/{repository}/rulesets?includes_parents=false&per_page=100&page={page}"
+        )
+        if status != 200:
+            state = "UNKNOWN" if status in (401, 403, 404) else "ERROR"
+            return state, {"http_status": status, "page": page, "response": page_items}
+        if not isinstance(page_items, list):
+            return "ERROR", {"message": "Ruleset list response was not an array.", "page": page}
+        summaries.extend(page_items)
+        if len(page_items) < 100:
+            break
+        page += 1
+        if page > 100:
+            return "UNKNOWN", {
+                "message": "Ruleset pagination exceeded the safety limit of 100 pages."
+            }
 
     # The collection endpoint returns summary fields but does not reliably
     # include ref_name conditions. Fetch every active branch ruleset before
