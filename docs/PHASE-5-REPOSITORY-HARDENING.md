@@ -88,6 +88,8 @@ python scripts/audit-repository-hardening.py
 
 Do not put the token in source control, command history, screenshots, or reports. Prefer the GitHub Actions workflow where possible.
 
+Phase 8 adds scheduled ruleset drift detection while retaining this Phase 5 classic branch-protection and repository-settings audit. See [Phase 8: Continuous Repository Security Posture Monitoring](PHASE-8-SECURITY-POSTURE-MONITORING.md).
+
 ## Current known limitations to verify manually
 
 - The GitHub connector previously reported `main` as `protected: false`.

@@ -16,7 +16,8 @@ This directory is the documentation hub for **AI DevSecOps Toolkit**. It describ
 | [DAST and API testing](DAST-API-TESTING.md) | Authorization, exact-origin allowlisting, ZAP baseline, and Schemathesis |
 | [Phase 6 readiness](PHASE-6-READINESS.md) | Implemented DAST/API controls, prerequisites, acceptance criteria, and remaining review requirements |
 | [Release operations](RELEASE-OPERATIONS.md) | Signed release setup, provenance, consumer verification, and key rotation |
-| [Phase 7 release-integrity audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md) | Focused release source-review findings, remediation and remaining validation |
+| [Phase 7 release-integrity audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md) | Release source-review findings, merged remediation and remaining production validation |
+| [Phase 8 posture monitoring](PHASE-8-SECURITY-POSTURE-MONITORING.md) | Versioned repository security baseline, active ruleset drift detection and scheduled evidence |
 | [Troubleshooting](TROUBLESHOOTING.md) | Common failures, diagnostics, and safe recovery steps |
 
 ## Specialist guides
@@ -27,6 +28,7 @@ This directory is the documentation hub for **AI DevSecOps Toolkit**. It describ
 - [Phase 3: Release governance](PHASE-3-RELEASE-GOVERNANCE.md)
 - [Phase 4: Security findings management](PHASE-4-SECURITY-FINDINGS.md)
 - [Phase 5: Repository hardening](PHASE-5-REPOSITORY-HARDENING.md)
+- [Phase 8: Continuous Repository Security Posture Monitoring](PHASE-8-SECURITY-POSTURE-MONITORING.md)
 - [Local AI pull-request review](LOCAL-AI-PR-REVIEW.md)
 - [Contribution guide](CONTRIBUTING-GUIDE.md)
 
@@ -48,7 +50,8 @@ For contribution requirements, see [CONTRIBUTING.md](../CONTRIBUTING.md). For vu
 - [Phase 4](PHASE-4-SECURITY-FINDINGS.md): normalized findings and policy gates.
 - [Phase 5](PHASE-5-REPOSITORY-HARDENING.md): read-only repository hardening audit.
 - [Phase 6 readiness](PHASE-6-READINESS.md): DAST/API controls are merged; authorized operational validation remains separate.
-- [Phase 7 release-integrity audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md): release signing and provenance are under review; Phase 7 is not complete.
+- [Phase 7 release-integrity audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md): implementation merged through PR #16; production signing setup and a controlled tag-triggered release remain.
+- [Phase 8 security posture](PHASE-8-SECURITY-POSTURE-MONITORING.md): implementation is on `feat/phase-8-security-posture-monitoring`; PR validation passed and review/token setup remain.
 
 ## Repository root references
 

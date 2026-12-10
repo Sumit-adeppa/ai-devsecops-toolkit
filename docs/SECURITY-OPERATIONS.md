@@ -72,3 +72,20 @@ Use a least-privilege read-only token only when needed. Verify UNKNOWN and REVIE
 6. Notify affected owners through the appropriate private channel.
 
 Removing a secret from the latest commit does not revoke it or erase historical copies. Never commit raw scanner reports, private keys, production data, or tokens.
+
+
+## Continuous repository security posture (Phase 8)
+
+Run **Actions → Security Posture Monitoring → Run workflow** to request a live ruleset audit, or let the weekly schedule run. The workflow checks active branch rulesets against `config/repository-security-baseline.json` and uploads a `phase-8-security-posture` JSON artifact with 30-day retention.
+
+Interpret the audit result as follows:
+
+- **PASS:** all configured ruleset requirements are satisfied and bypass metadata is visible with no always-bypass actor.
+- **FAIL:** one or more configured controls are missing or below the baseline.
+- **REVIEW:** bypass is configured or GitHub hides bypass details from the read-only caller.
+- **UNKNOWN:** ruleset details could not be read or were incomplete.
+- **ERROR:** an unexpected API or response error prevented evaluation.
+
+Only PASS exits successfully. REVIEW and UNKNOWN are not passes. The Phase 8 workflow does not change repository settings; remediate findings manually through GitHub Settings and rerun the audit. It evaluates repository rulesets; use the Phase 5 Repository Hardening Audit for classic branch protection and other settings.
+
+For live ruleset access, configure the repository-scoped `REPOSITORY_AUDIT_TOKEN` secret with **Administration: read** permission. Do not use a token with write access. Without the secret, the workflow falls back to `GITHUB_TOKEN` with `contents: read`, and restricted API responses become UNKNOWN.
