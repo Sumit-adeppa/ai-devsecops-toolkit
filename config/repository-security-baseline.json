@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "default_branch": {
+    "required_rules": [
+      "pull_request",
+      "deletion",
+      "non_fast_forward",
+      "required_conversation_resolution",
+      "required_status_checks"
+    ],
+    "minimum_approving_reviews": 1,
+    "minimum_required_status_checks": 1,
+    "flag_always_bypass_as_review": true
+  }
+}
