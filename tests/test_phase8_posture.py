@@ -134,10 +134,6 @@ class RulesetPolicyTests(unittest.TestCase):
             POSTURE.load_policy_object(invalid)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class PolicyValidationTests(unittest.TestCase):
     def test_policy_object_rejects_boolean_review_count(self):
         invalid = json.loads(json.dumps(POLICY))
@@ -233,3 +229,8 @@ class RulesetAPITests(unittest.TestCase):
         )
         self.assertEqual(status, "UNKNOWN")
         self.assertEqual(details["http_status"], 403)
+
+
+
+if __name__ == "__main__":
+    unittest.main()
