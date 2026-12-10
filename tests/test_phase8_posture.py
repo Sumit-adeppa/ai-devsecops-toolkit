@@ -15,10 +15,12 @@ POLICY = json.loads((ROOT / "config" / "repository-security-baseline.json").read
 def make_ruleset(rules=None, include=None, exclude=None, enforcement="active", bypass=None):
     if rules is None:
         rules = [
-            {"type": "pull_request", "parameters": {"required_approving_review_count": 1}},
+            {"type": "pull_request", "parameters": {
+                "required_approving_review_count": 1,
+                "required_review_thread_resolution": True,
+            }},
             {"type": "deletion"},
             {"type": "non_fast_forward"},
-            {"type": "required_conversation_resolution"},
             {"type": "required_status_checks", "parameters": {
                 "required_status_checks": [{"context": "CI", "integration_id": 15368}]
             }},
@@ -65,11 +67,23 @@ class RulesetPolicyTests(unittest.TestCase):
         self.assertEqual(details["observed_required_status_checks"], ["CI"])
 
     def test_missing_rule_fails(self):
-        rules = [item for item in make_ruleset()["rules"]
-                 if item["type"] != "required_conversation_resolution"]
+        rules = [item for item in make_ruleset()["rules"] if item["type"] != "deletion"]
         status, details = POSTURE.evaluate_rulesets([make_ruleset(rules=rules)], "main", POLICY)
         self.assertEqual(status, "FAIL")
-        self.assertIn("required_conversation_resolution", details["missing_rules"])
+        self.assertIn("deletion", details["missing_rules"])
+
+    def test_conversation_resolution_is_checked_in_pull_request_parameters(self):
+        status, details = POSTURE.evaluate_rulesets([make_ruleset()], "main", POLICY)
+        self.assertEqual(status, "PASS")
+        self.assertTrue(details["conversation_resolution_enabled"])
+
+    def test_missing_conversation_resolution_parameter_fails(self):
+        item = make_ruleset()
+        pull_request_rule = next(rule for rule in item["rules"] if rule["type"] == "pull_request")
+        pull_request_rule["parameters"]["required_review_thread_resolution"] = False
+        status, details = POSTURE.evaluate_rulesets([item], "main", POLICY)
+        self.assertEqual(status, "FAIL")
+        self.assertTrue(any("conversation resolution" in value for value in details["missing_requirements"]))
 
     def test_approval_shortfall_fails(self):
         rules = make_ruleset()["rules"]
@@ -109,12 +123,14 @@ class RulesetPolicyTests(unittest.TestCase):
 
     def test_multiple_rulesets_are_aggregated(self):
         first = make_ruleset(rules=[
-            {"type": "pull_request", "parameters": {"required_approving_review_count": 1}},
+            {"type": "pull_request", "parameters": {
+                "required_approving_review_count": 1,
+                "required_review_thread_resolution": True,
+            }},
             {"type": "deletion"},
         ])
         second = make_ruleset(rules=[
             {"type": "non_fast_forward"},
-            {"type": "required_conversation_resolution"},
             {"type": "required_status_checks", "parameters": {
                 "required_status_checks": [{"context": "Security"}]
             }},
