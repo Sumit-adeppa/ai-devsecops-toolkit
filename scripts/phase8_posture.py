@@ -63,25 +63,7 @@ def load_policy(path: Path):
         policy = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"Cannot load posture baseline {path}: {exc}") from exc
-    if not isinstance(policy, dict) or policy.get("schema_version") != 1:
-        raise ValueError("Posture baseline must have schema_version=1.")
-    branch = policy.get("default_branch")
-    if not isinstance(branch, dict):
-        raise ValueError("Posture baseline must define default_branch.")
-    required = branch.get("required_rules")
-    if (
-        not isinstance(required, list)
-        or not required
-        or any(not isinstance(item, str) or item not in ALLOWED_RULES for item in required)
-    ):
-        raise ValueError("default_branch.required_rules contains an unsupported rule type.")
-    for field in ("minimum_approving_reviews", "minimum_required_status_checks"):
-        value = branch.get(field)
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-            raise ValueError(f"default_branch.{field} must be a non-negative integer.")
-    if not isinstance(branch.get("flag_always_bypass_as_review"), bool):
-        raise ValueError("default_branch.flag_always_bypass_as_review must be boolean.")
-    return policy
+    return load_policy_object(policy)
 
 
 def load_policy_object(policy):
@@ -121,12 +103,20 @@ def ruleset_applies(ruleset, default_branch):
         return False
     if ruleset.get("target") != "branch" or ruleset.get("enforcement") != "active":
         return False
-    condition = (ruleset.get("conditions") or {}).get("ref_name") or {}
-    includes = condition.get("include") or []
-    excludes = condition.get("exclude") or []
+    conditions = ruleset.get("conditions")
+    if not isinstance(conditions, dict):
+        return False
+    condition = conditions.get("ref_name")
+    if not isinstance(condition, dict):
+        return False
+    includes = condition.get("include")
+    excludes = condition.get("exclude", [])
+    if not isinstance(includes, list) or not includes:
+        return False
+    if not isinstance(excludes, list):
+        return False
     return (
-        isinstance(includes, list)
-        and any(branch_pattern_matches(item, default_branch) for item in includes)
+        any(branch_pattern_matches(item, default_branch) for item in includes)
         and not any(branch_pattern_matches(item, default_branch) for item in excludes)
     )
 
@@ -366,7 +356,10 @@ def main():
     print(f"Posture: {posture_status}")
     print(json.dumps(posture_details, indent=2))
     print(f"Report: {OUTPUT}")
-    return 1 if posture_status in ("FAIL", "ERROR") else 0
+    # REVIEW and UNKNOWN are not passes: return a non-zero status so scheduled
+    # monitoring cannot look healthy when an administrator decision or evidence
+    # is still missing.
+    return 0 if posture_status == "PASS" else 1
 
 
 if __name__ == "__main__":
