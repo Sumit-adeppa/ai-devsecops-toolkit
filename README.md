@@ -17,6 +17,7 @@ The implementation is maintained on the default `main` branch. **Phases 1–7 ha
 | **5. Repository hardening** | Read-only audit of selected GitHub repository controls and administrator guidance | Implemented in `main`; manual settings review remains |
 | **6. DAST and API validation** | Authorization/scope checks, exact-origin allowlisting, passive ZAP and bounded Schemathesis checks | Merged through [PR #15](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/15); live testing still requires written authorization |
 | **7. Release integrity** | RSA-SHA256 signed checksums, release provenance, exact-commit workflow gates, offline verification and no-overwrite publishing | Merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16); production signing setup and controlled release validation remain |
+| **8. Continuous repository posture** | Versioned baseline, active ruleset drift detection, weekly read-only audit and retained JSON evidence | Implemented on `feat/phase-8-security-posture-monitoring`; PR validation passed, review and token setup remain |
 
 **Phase 7 validation:** PR #16 passed all four GitHub Actions checks: CI, Security, Software Bill of Materials and Container Security. CI ran **67 Python unit tests**, including a real OpenSSL RSA-3072 signing/verification integration test that confirms tampering is rejected. The Phase 7 code is merged; a production tag-triggered release has not yet been executed.
 
@@ -31,6 +32,7 @@ The release workflow will fail closed until its signing secrets and trusted fing
 - Generates CycloneDX software bills of materials for repository and container inventory.
 - Runs manually dispatched, bounded DAST/API checks only against explicitly authorized and allowlisted targets.
 - Audits selected GitHub repository security settings without changing them.
+- Monitors default-branch repository rulesets against a version-controlled baseline on a weekly schedule and on demand.
 - Packages source and SBOM release assets with signed checksums and provenance.
 - Provides optional local AI-assisted pull-request review as advisory input only.
 
@@ -59,7 +61,8 @@ Related documentation: [Scanner coverage](docs/SCANNERS.md), [Security operation
 | **Container Security** | Push, pull request and manual. Builds and scans a root-level Dockerfile image when present. |
 | **Authorized DAST Baseline** | Manual only. Runs OWASP ZAP passive baseline against an exact allowlisted origin. |
 | **Authorized API Contract Test** | Manual only. Runs bounded Schemathesis checks against an allowlisted target and repository-contained OpenAPI schema. |
-| **Repository Hardening Audit** | Manual and relevant pull-request paths. Runs a read-only GitHub settings audit or validates the audit code path. |
+| **Repository Hardening Audit** | Manual and relevant pull-request paths. Runs the Phase 5 read-only GitHub settings audit or validates the audit code path. |
+| **Security Posture Monitoring** | Weekly schedule, manual dispatch, push and relevant pull-request changes. Validates the Phase 8 audit and performs scheduled/on-demand ruleset drift checks. |
 | **Release** | Version-tag push. Verifies exact-commit workflow gates, creates a source archive and SBOM, generates provenance, signs checksums, verifies the bundle and publishes without replacing an existing release. |
 
 The CI workflow detects **root-level** manifests. Nested monorepo projects may need explicit workflow matrix entries. Gradle projects require a committed Gradle wrapper, and npm projects require a lockfile for deterministic installation.
@@ -241,6 +244,16 @@ Configure and manually verify the relevant settings in GitHub, including:
 
 **UNKNOWN** and **REVIEW** are not PASS. A successful audit workflow run alone does not prove that repository settings are hardened. See [Phase 5: Repository Hardening](docs/PHASE-5-REPOSITORY-HARDENING.md).
 
+## Phase 8: continuous repository security posture
+
+Phase 8 adds a version-controlled ruleset baseline and a scheduled, read-only audit of active repository branch rulesets that apply to the actual default branch. It checks pull-request enforcement, minimum approving reviews, required status checks, conversation resolution, branch-deletion restrictions and non-fast-forward restrictions. Always-bypass actors are flagged for human review when visible.
+
+The implementation is on `feat/phase-8-security-posture-monitoring`; it is not yet merged into `main`. Its push validation has passed CI, the Phase 8 test job, workflow policy, SBOM and Container Security. The Security workflow was still running at the time this README section was updated.
+
+The workflow runs every Monday at 06:17 UTC and can be run manually. Its audit job uploads a 30-day JSON report named `phase-8-security-posture`. For full ruleset visibility, configure a fine-grained, repository-scoped read-only `REPOSITORY_AUDIT_TOKEN` Actions secret with the permission required to read repository rulesets. Without that secret, the workflow uses `GITHUB_TOKEN`; inaccessible ruleset data is reported as UNKNOWN and fails closed. GitHub may hide bypass-actor details from a read-only caller, which the report marks as REVIEW. The workflow never changes repository settings.
+
+See [Phase 8: Security Posture Monitoring](docs/PHASE-8-SECURITY-POSTURE-MONITORING.md).
+
 ## Documentation
 
 Start with the [Project Documentation index](docs/README.md).
@@ -262,7 +275,8 @@ Start with the [Project Documentation index](docs/README.md).
 | [Phase 4](docs/PHASE-4-SECURITY-FINDINGS.md) | Security finding aggregation and policy gates |
 | [Phase 5](docs/PHASE-5-REPOSITORY-HARDENING.md) | Read-only repository hardening audit |
 | [Phase 6](docs/PHASE-6-READINESS.md) | DAST/API controls and operational prerequisites |
-| [Phase 7 audit](docs/PHASE-7-RELEASE-INTEGRITY-AUDIT.md) | Release integrity findings, remediation and remaining validation |
+| [Phase 7 audit](docs/PHASE-7-RELEASE-INTEGRITY-AUDIT.md) | Release integrity findings, merged remediation and remaining production validation |
+| [Phase 8](docs/PHASE-8-SECURITY-POSTURE-MONITORING.md) | Continuous repository security posture and ruleset drift monitoring |
 | [Release operations](docs/RELEASE-OPERATIONS.md) | Signing setup, publishing, verification and key rotation |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common failures and diagnostics |
 | [Contribution guide](CONTRIBUTING.md) | Contribution workflow and expectations |
