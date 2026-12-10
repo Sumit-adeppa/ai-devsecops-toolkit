@@ -249,24 +249,42 @@ def inspect_rulesets(api, repository, default_branch, policy):
             "message": "The first 100 rulesets were returned; pagination is required before evaluating the complete set."
         }
 
-    matching = [item for item in summaries if ruleset_applies(item, default_branch)]
+    # The collection endpoint returns summary fields but does not reliably
+    # include ref_name conditions. Fetch every active branch ruleset before
+    # deciding whether it applies to the default branch.
+    active_branch_summaries = [
+        item for item in summaries
+        if isinstance(item, dict)
+        and item.get("target") == "branch"
+        and item.get("enforcement") == "active"
+    ]
     detailed = []
-    for item in matching:
+    unreadable = []
+    for item in active_branch_summaries:
         ruleset_id = item.get("id")
         if isinstance(ruleset_id, bool) or not str(ruleset_id).isdigit():
-            detailed.append({**item, "_detail_error": "Ruleset ID is missing or invalid."})
+            unreadable.append({
+                "id": ruleset_id,
+                "name": item.get("name"),
+                "error": "Ruleset ID is missing or invalid.",
+            })
             continue
         detail_status, detail = api.get(f"/repos/{repository}/rulesets/{int(ruleset_id)}")
         if detail_status == 200 and isinstance(detail, dict):
             detailed.append(detail)
         else:
-            detailed.append({
-                **item,
-                "_detail_error": {
-                    "http_status": detail_status,
-                    "response": detail,
-                },
+            unreadable.append({
+                "id": ruleset_id,
+                "name": item.get("name"),
+                "http_status": detail_status,
+                "response": detail,
             })
+    if unreadable:
+        return "UNKNOWN", {
+            "default_branch": default_branch,
+            "unreadable_active_branch_rulesets": unreadable,
+            "message": "An active branch ruleset could not be inspected; its default-branch scope is unknown.",
+        }
     return evaluate_rulesets(detailed, default_branch, policy)
 
 
