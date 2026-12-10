@@ -15,6 +15,7 @@ flowchart TD
  B --> H[Manual API contract workflow]
  B --> I[Repository hardening audit]
  B --> J[Tag release workflow]
+ B --> T[Scheduled/manual security posture audit]
  D --> K[Semgrep, Gitleaks, OSV, Trivy, Checkov, zizmor]
  K --> L[Raw scanner JSON artifacts]
  L --> M[Consolidated report and policy gate]
@@ -24,6 +25,8 @@ flowchart TD
  H --> Q[Schemathesis bounded GET checks]
  I --> R[Read-only GitHub settings report]
  J --> S[Source archive, checksums, SBOM, release]
+ T --> U[Read-only ruleset API]
+ U --> V[Versioned baseline comparison and JSON evidence]
 ```
 
 ## Components
@@ -72,6 +75,12 @@ flowchart TD
 ```
 
 Written authorization is required before adding a target to the allowlist or dispatching either workflow. API checks require an OpenAPI schema in the repository and are bounded by examples, time, workers, and request rate.
+
+## Repository security posture data flow
+
+The Phase 8 workflow reads the repository's default branch, paginates active branch rulesets, inspects their details, and evaluates all rulesets that match the default branch against `config/repository-security-baseline.json`. The report is uploaded as a 30-day workflow artifact. No repository Settings are modified. The Phase 5 classic branch-protection audit remains a separate workflow.
+
+A repository-scoped token with Administration: read may be required. Inaccessible rulesets are recorded as UNKNOWN, not PASS. Bypass metadata hidden from a read-only caller is reported as REVIEW.
 
 ## Trust boundaries
 
