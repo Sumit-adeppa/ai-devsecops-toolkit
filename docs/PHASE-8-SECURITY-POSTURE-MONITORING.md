@@ -66,7 +66,7 @@ The scheduled/manual job runs the read-only audit and uploads the report even wh
 
 ## Read-only API credential
 
-For full ruleset visibility, configure a repository-scoped GitHub Actions secret named `REPOSITORY_AUDIT_TOKEN` using a fine-grained token with the minimum read-only repository permission required by GitHub's ruleset endpoints (Repository **Administration: read-only**). Do not grant repository contents, administration, or ruleset write access for this audit.
+For full ruleset visibility, configure a repository-scoped GitHub Actions secret named `REPOSITORY_AUDIT_TOKEN` using a fine-grained token with the minimum read-only repository permission required by GitHub's ruleset endpoints (Repository **Administration: read-only**). Do not grant Administration write or ruleset write access for this audit.
 
 The workflow falls back to `GITHUB_TOKEN` if the secret is absent. The workflow token is intentionally limited to `contents: read`; GitHub may deny ruleset endpoints to that token. If access is denied or a ruleset cannot be inspected, the report records UNKNOWN and the workflow fails closed. GitHub may also omit bypass-actor details for a read-only caller; the report records REVIEW rather than assuming no bypass actors exist.
 
@@ -102,7 +102,7 @@ The unit tests cover:
 
 - Default-branch, literal, glob, and excluded selectors.
 - Inactive rulesets and tag rulesets.
-- Missing required rules, insufficient approving reviews, and missing named status checks.
+- Missing required rules, insufficient approving reviews, missing conversation-resolution parameter, and missing named status checks.
 - Multiple applicable rulesets.
 - Always-bypass actors and hidden bypass metadata.
 - Malformed policy and ruleset responses.
