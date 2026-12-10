@@ -1,6 +1,6 @@
 # GitHub Actions Workflow Reference
 
-The YAML files in `.github/workflows/` are the executable source of truth. This guide describes the observed configuration on the documentation branch's base.
+The YAML files in `.github/workflows/` are the executable source of truth. This guide describes the workflow configuration implemented on the Phase 8 feature branch.
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
@@ -10,7 +10,8 @@ The YAML files in `.github/workflows/` are the executable source of truth. This 
 | Software Bill of Materials | Push, PR, manual | Generate a CycloneDX JSON repository SBOM |
 | Authorized DAST Baseline | Manual only | Run OWASP ZAP passive baseline against an exact allowlisted origin |
 | Authorized API Contract Test | Manual only | Run bounded Schemathesis checks against an allowlisted API and checked-in schema |
-| Repository Hardening Audit | Manual or relevant PR paths | Read-only GitHub settings audit or code-path validation |
+| Repository Hardening Audit | Manual or relevant PR paths | Phase 5 read-only repository settings audit, including classic branch protection |
+| Security Posture Monitoring | Weekly schedule, manual dispatch, pushes to main/feat/feature/fix and relevant PR changes | Phase 8 ruleset baseline validation, scheduled drift audit and JSON evidence artifact |
 | Release | Push of a version tag | Verify exact-commit CI/security gates, create provenance and SBOM, sign checksums, and publish a no-overwrite signed release bundle |
 
 ## CI
@@ -40,6 +41,8 @@ Both are manually dispatched and require a target origin to match `.security/all
 ## Repository audit and release
 
 The repository hardening audit uses a read-only GitHub API client. Results can be PASS, FAIL, REVIEW, UNKNOWN, or ERROR. UNKNOWN means the setting could not be verified and must not be counted as PASS.
+
+The Phase 8 Security Posture Monitoring workflow reads active branch rulesets that apply to the actual default branch and compares their rules with `config/repository-security-baseline.json`. Push/PR events validate the script, baseline, unit tests and workflow policy; the live audit runs weekly or by manual dispatch. The audit is read-only and uploads `phase-8-security-posture` for 30 days. Configure the optional `REPOSITORY_AUDIT_TOKEN` Actions secret with repository Administration: read permission to inspect rulesets. With no suitable token, the report records UNKNOWN. Bypass metadata hidden from a read-only caller is reported as REVIEW. Only PASS is a passing audit state. Phase 8 does not replace the Phase 5 classic branch-protection audit. See [Phase 8](PHASE-8-SECURITY-POSTURE-MONITORING.md).
 
 The release workflow is tag-triggered. The tagged commit must be reachable from `main`, and the latest push runs for CI, Security, and SBOM must succeed for that exact commit. Container Security is also required when a root-level Dockerfile exists. The workflow creates a source archive, a CycloneDX SBOM from that archive, a provenance manifest, a public signing key, a SHA-256 manifest, and an RSA-SHA256 signature. It verifies the complete bundle, expected source commit and trusted key fingerprint before publishing, and refuses to overwrite an existing GitHub Release for the tag. This no-overwrite check is not a replacement for GitHub `v*` tag rulesets or immutable-release settings. See [Release Operations](RELEASE-OPERATIONS.md).
 
