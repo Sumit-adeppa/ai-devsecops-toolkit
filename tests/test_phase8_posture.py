@@ -136,3 +136,100 @@ class RulesetPolicyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PolicyValidationTests(unittest.TestCase):
+    def test_policy_object_rejects_boolean_review_count(self):
+        invalid = json.loads(json.dumps(POLICY))
+        invalid["default_branch"]["minimum_approving_reviews"] = True
+        with self.assertRaisesRegex(ValueError, "non-negative integer"):
+            POSTURE.load_policy_object(invalid)
+
+    def test_policy_object_rejects_missing_bypass_visibility_policy(self):
+        invalid = json.loads(json.dumps(POLICY))
+        invalid["default_branch"].pop("flag_always_bypass_as_review")
+        with self.assertRaisesRegex(ValueError, "must be boolean"):
+            POSTURE.load_policy_object(invalid)
+
+
+class BypassVisibilityTests(unittest.TestCase):
+    def test_hidden_bypass_field_is_review_not_pass(self):
+        item = make_ruleset()
+        item.pop("bypass_actors")
+        status, details = POSTURE.evaluate_rulesets([item], "main", POLICY)
+        self.assertEqual(status, "REVIEW")
+        self.assertEqual(
+            details["bypass_actor_visibility"],
+            "not_exposed_to_read_only_caller",
+        )
+
+    def test_visible_empty_bypass_field_can_pass(self):
+        status, details = POSTURE.evaluate_rulesets(
+            [make_ruleset(bypass=[])], "main", POLICY
+        )
+        self.assertEqual(status, "PASS")
+        self.assertEqual(details["bypass_actor_visibility"], "visible")
+
+
+class RulesetAPITests(unittest.TestCase):
+    class FakeAPI:
+        def __init__(self, responses):
+            self.responses = list(responses)
+            self.paths = []
+
+        def get(self, path):
+            self.paths.append(path)
+            return self.responses.pop(0)
+
+    def test_inspector_fetches_details_before_matching_branch(self):
+        summary = {
+            "id": 7,
+            "name": "main protection",
+            "target": "branch",
+            "enforcement": "active",
+        }
+        api = self.FakeAPI([
+            (200, [summary]),
+            (200, make_ruleset()),
+        ])
+        status, details = POSTURE.inspect_rulesets(
+            api, "owner/repository", "main", POLICY
+        )
+        self.assertEqual(status, "PASS")
+        self.assertEqual(len(api.paths), 2)
+        self.assertIn("/rulesets/7", api.paths[1])
+
+    def test_inaccessible_active_ruleset_is_unknown(self):
+        summary = {
+            "id": 7,
+            "name": "main protection",
+            "target": "branch",
+            "enforcement": "active",
+        }
+        api = self.FakeAPI([
+            (200, [summary]),
+            (403, {"message": "Resource not accessible by integration"}),
+        ])
+        status, details = POSTURE.inspect_rulesets(
+            api, "owner/repository", "main", POLICY
+        )
+        self.assertEqual(status, "UNKNOWN")
+        self.assertEqual(details["unreadable_active_branch_rulesets"][0]["http_status"], 403)
+
+    def test_ruleset_listing_paginates(self):
+        api = self.FakeAPI([
+            (200, [{"id": index, "target": "tag", "enforcement": "active"} for index in range(100)]),
+            (200, []),
+        ])
+        status, _ = POSTURE.inspect_rulesets(api, "owner/repository", "main", POLICY)
+        self.assertEqual(status, "FAIL")
+        self.assertEqual(len(api.paths), 2)
+        self.assertIn("page=2", api.paths[1])
+
+    def test_ruleset_listing_access_failure_is_unknown(self):
+        api = self.FakeAPI([(403, {"message": "Forbidden"})])
+        status, details = POSTURE.inspect_rulesets(
+            api, "owner/repository", "main", POLICY
+        )
+        self.assertEqual(status, "UNKNOWN")
+        self.assertEqual(details["http_status"], 403)
