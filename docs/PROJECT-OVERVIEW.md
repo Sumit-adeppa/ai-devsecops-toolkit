@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-AI DevSecOps Toolkit is a private-repository-first automation project for repeatable software delivery checks and defensive security validation. It combines GitHub Actions, open-source scanners, security-report normalization, software inventory generation, release-integrity checks, repository-hardening audits, and optional local AI-assisted pull-request review.
+AI DevSecOps Toolkit is a repository-centric automation project for repeatable software delivery checks and defensive security validation. It combines GitHub Actions, open-source scanners, security-report normalization, software inventory generation, release-integrity checks, repository-hardening audits, and optional local AI-assisted pull-request review.
 
 The repository description identifies Java Spring Boot microservices and React applications as intended application contexts. The toolkit itself is primarily implemented through Python utilities, shell/PowerShell scripts, configuration, and GitHub Actions workflows.
 
@@ -49,6 +49,7 @@ Nuclei, authenticated DAST, and active penetration testing are not enabled in th
 | DAST | OWASP ZAP passive baseline | `.github/workflows/dast-baseline.yml` |
 | API contract checks | Schemathesis, GET-only bounded run | `.github/workflows/api-contract-test.yml` |
 | Repository settings audit | Read-only GitHub API audit | `.github/workflows/repository-hardening.yml` |
+| Security posture monitoring | Versioned default-branch ruleset baseline and scheduled drift audit | `.github/workflows/security-posture.yml`, `scripts/phase8_posture.py` |
 | Release packaging and verification | Git archive, CycloneDX SBOM, provenance, RSA-SHA256 signature and offline verifier | `.github/workflows/release.yml`, `scripts/verify-release.py` |
 | Local AI PR review | Ollama and PR-Agent example configuration | `docker-compose.ai.yml`, `config/.pr_agent.toml` |
 
@@ -61,14 +62,16 @@ The documentation records the repository's staged evolution:
 - **Phase 4:** Consolidated scanner findings, severity mapping, and exception policy.
 - **Phase 5:** Repository-level hardening audit and security configuration guidance.
 - **Phase 6:** DAST/API validation controls were merged in PR #15; a separately authorized staging run remains outstanding. No live target or OpenAPI schema is configured by default. See [Phase 6 readiness](PHASE-6-READINESS.md).
-- **Phase 7:** Release signing, provenance and consumer verification are implemented on `phase-7/release-signing-provenance` and remain pending review and runtime validation. Signing secrets and protected version-tag rules must be configured by a repository maintainer. See [Release Operations](RELEASE-OPERATIONS.md) and [Phase 7 Release Integrity Audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md).
+- **Phase 7:** Signed checksums, provenance, exact-commit workflow gates and offline consumer verification were merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16) on December 9, 2026. Production signing secrets, the trusted public-key fingerprint, protected version tags and a controlled tag-triggered release still require maintainer setup and validation. See [Release Operations](RELEASE-OPERATIONS.md) and [Phase 7 Release Integrity Audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md).
+- **Phase 8:** Continuous repository security posture monitoring is implemented on `feat/phase-8-security-posture-monitoring`. It adds a versioned baseline, active default-branch ruleset evaluation, weekly/manual audit execution, and JSON evidence. Push validation has passed; review and read-only token setup remain. See [Phase 8: Security Posture Monitoring](PHASE-8-SECURITY-POSTURE-MONITORING.md).
 
 The phase labels describe implementation increments, not independent security certifications. Phase 6 must not be marked complete based only on the presence of workflow files.
 
 ## 6. Current operational constraints
 
 - The repository's default branch is `main`.
-- Phase 7 release-integrity changes are on `phase-7/release-signing-provenance` and have not been merged into `main`.
+- Phases 1–7 are implemented and merged into `main`; production release setup for Phase 7 remains outstanding.
+- Phase 8 is on `feat/phase-8-security-posture-monitoring` and has not yet been merged.
 - CI and security workflows use read-only repository permissions at workflow scope.
 - Third-party GitHub Actions are pinned to full commit SHAs in the current workflow files.
 - DAST and API contract workflows require manual dispatch.
