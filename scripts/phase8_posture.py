@@ -18,7 +18,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "").strip()
 TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 POLICY_PATH = Path(os.environ.get("AUDIT_POLICY", "config/repository-security-baseline.json"))
 OUTPUT = Path(os.environ.get("AUDIT_OUTPUT", "reports/phase-8-security-posture.json"))
-REPO_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\\Z")
+REPO_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
 ALLOWED_RULES = {
     "pull_request",
     "deletion",
@@ -32,7 +32,7 @@ class GitHubAPI:
     """Minimal read-only GitHub API client with a fixed API origin."""
 
     def get(self, path: str):
-        if not path.startswith("/repos/") or any(char in path for char in "\\r\\n"):
+        if not path.startswith("/repos/") or any(char in path for char in "\r\n"):
             return 0, {"message": "Rejected invalid API path"}
         headers = {
             "Accept": "application/vnd.github+json",
@@ -86,7 +86,25 @@ def load_policy(path: Path):
 
 
 def load_policy_object(policy):
-    return load_policy_object(policy)
+    if not isinstance(policy, dict) or policy.get("schema_version") != 1:
+        raise ValueError("Posture baseline must have schema_version=1.")
+    branch = policy.get("default_branch")
+    if not isinstance(branch, dict):
+        raise ValueError("Posture baseline must define default_branch.")
+    required = branch.get("required_rules")
+    if (
+        not isinstance(required, list)
+        or not required
+        or any(not isinstance(item, str) or item not in ALLOWED_RULES for item in required)
+    ):
+        raise ValueError("default_branch.required_rules contains an unsupported rule type.")
+    for field in ("minimum_approving_reviews", "minimum_required_status_checks"):
+        value = branch.get(field)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"default_branch.{field} must be a non-negative integer.")
+    if not isinstance(branch.get("flag_always_bypass_as_review"), bool):
+        raise ValueError("default_branch.flag_always_bypass_as_review must be boolean.")
+    return policy
 
 
 def branch_pattern_matches(pattern, branch):
@@ -290,7 +308,7 @@ def main():
         ),
     }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    OUTPUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"Repository: {REPO}")
     print(f"Default branch: {default_branch}")
     print(f"Posture: {posture_status}")
