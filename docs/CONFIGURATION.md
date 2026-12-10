@@ -32,3 +32,20 @@ Workflow triggers, permissions, timeouts, tool versions, and artifacts are confi
 4. Run unit tests and workflow policy checks.
 5. Review the complete diff and residual risk.
 6. Submit a pull request for human review.
+
+
+## Repository security posture baseline (Phase 8)
+
+Policy file: `config/repository-security-baseline.json`.
+
+The baseline is versioned policy for rulesets applying to the actual default branch. It requires an active matching branch ruleset with:
+
+- A pull-request rule and at least one approving review.
+- `required_review_thread_resolution: true` in the pull-request rule parameters.
+- Branch deletion and non-fast-forward restrictions.
+- At least one named required status check.
+- Human review when bypass actors are configured or GitHub hides bypass metadata from the read-only caller.
+
+Change this baseline only through a reviewed pull request with a reason and risk explanation. Do not loosen a requirement simply to make the audit green.
+
+The scheduled/manual audit uses the `REPOSITORY_AUDIT_TOKEN` Actions secret when configured. Use a repository-scoped fine-grained token with **Administration: read** only. The workflow token fallback is `GITHUB_TOKEN` with `contents: read`; if GitHub does not allow that token to inspect rulesets, the report is UNKNOWN and the workflow fails closed. Do not give the audit write access.
