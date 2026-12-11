@@ -41,7 +41,7 @@ def clean_text(value: Any, fallback: str, limit: int) -> str:
     if not isinstance(value, str) or not value.strip():
         value = fallback
     text = value[:limit]
-    text = "".join(char for char in text if ord(char) in (9, 10) or ord(char) >= 32).strip() or fallback
+    text = "".join(char for char in text if char.isprintable() or char in "\\n\\t").strip() or fallback
     return text.encode("utf-8", "replace").decode("utf-8") or fallback
 
 
