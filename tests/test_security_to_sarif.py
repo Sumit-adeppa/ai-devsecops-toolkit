@@ -83,8 +83,9 @@ class SarifConversionTests(unittest.TestCase):
         sarif, _ = build_sarif(complete_report([finding(line=42, severity="CRITICAL")]))
         result = sarif["runs"][0]["results"][0]
         self.assertEqual(result["level"], "error")
-        self.assertIn("aiDevsecopsToolkit/v1", result["partialFingerprints"])
+        self.assertNotIn("partialFingerprints", result)
         self.assertIn("automationDetails", sarif["runs"][0])
+        self.assertIn("originalUriBaseIds", sarif["runs"][0])
         self.assertEqual(
             result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
             "src/app.py",
