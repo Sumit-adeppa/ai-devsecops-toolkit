@@ -1,11 +1,11 @@
 # GitHub Actions Workflow Reference
 
-The YAML files in `.github/workflows/` are the executable source of truth. This guide describes the workflow configuration implemented on the Phase 8 feature branch.
+The YAML files in `.github/workflows/` are the executable source of truth. This guide describes the current workflow configuration on `main` and the Phase 9 SARIF integration under review.
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
 | CI | Push to main/feat/fix/chore, PR to main, manual | Detect supported root manifests, run repository tests and detected project checks |
-| Security | Push, PR, weekly schedule, manual | Run six scanners and consolidate findings |
+| Security | Push, PR, weekly schedule, manual | Run six scanners, consolidate findings, generate SARIF and upload eligible results to GitHub Code Scanning |
 | Container Security | Push, PR, manual | Build and scan a root-level Dockerfile image, if present |
 | Software Bill of Materials | Push, PR, manual | Generate a CycloneDX JSON repository SBOM |
 | Authorized DAST Baseline | Manual only | Run OWASP ZAP passive baseline against an exact allowlisted origin |
@@ -29,6 +29,8 @@ The Security workflow executes:
 - zizmor for GitHub Actions workflow analysis.
 
 Scanner JSON reports are uploaded for seven days. A report job normalizes findings, applies the configured severity threshold and exact-match exceptions, and fails for blocking findings, invalid/missing required reports, or scanner job failures.
+
+The report job retains the consolidated JSON/Markdown report and existing policy gate, then creates a SARIF 2.1.0 file only when all six scanner reports are valid and complete. It stores the SARIF file as a seven-day artifact and publishes it through a pinned `github/codeql-action/upload-sarif` action. Only the report job receives `security-events: write`; scanner jobs remain read-only. Fork pull requests skip Code Scanning upload. See [Phase 9](PHASE-9-SARIF-CODE-SCANNING.md).
 
 ## SBOM and container workflows
 

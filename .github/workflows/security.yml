@@ -219,6 +219,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -274,6 +275,25 @@ jobs:
             reports/security-summary.md
           if-no-files-found: error
           retention-days: 7
+      - name: Generate SARIF for GitHub Code Scanning
+        id: sarif
+        if: always() && hashFiles('reports/security-summary.json') != ''
+        run: python scripts/security_to_sarif.py --input-json reports/security-summary.json --output-sarif reports/security-summary.sarif
+      - name: Upload SARIF report artifact
+        if: always() && steps.sarif.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: code-scanning-sarif
+          path: reports/security-summary.sarif
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always() && steps.sarif.outcome == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3
+        with:
+          sarif_file: reports/security-summary.sarif
+          category: ai-devsecops-toolkit/security
+          wait-for-processing: true
       - name: Fail if any scanner job failed
         if: always()
         env:

@@ -29,6 +29,9 @@
 | Release assets overwritten for a reused tag | Release workflow refuses existing releases; maintainers must also protect `v*` tags and configure immutable releases where available |
 | Scanner false negatives | Multiple scanners, manual review, explicit scope and limitations |
 | Repository ruleset drift | Versioned Phase 8 baseline, scheduled read-only ruleset evaluation, JSON evidence and maintainer review |
+| SARIF leaks sensitive scanner data or upload token is overprivileged | Explicit normalized-field allowlist, secret redaction, safe relative paths, fork-upload restriction, pinned uploader and `security-events: write` limited to the report job |
+
+SARIF publication depends on a complete scan set and safe normalized source locations. Incomplete or malformed reports block SARIF generation; fork PRs skip upload. Scanner jobs remain read-only and only the consolidated report job receives `security-events: write`.
 
 Repository posture monitoring depends on accurate policy-as-code, sufficient read-only API permissions and human review of REVIEW/UNKNOWN results. It is a drift detector for repository rulesets, not automatic remediation or a replacement for the Phase 5 classic branch-protection audit.
 

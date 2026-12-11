@@ -19,6 +19,8 @@ flowchart TD
  D --> K[Semgrep, Gitleaks, OSV, Trivy, Checkov, zizmor]
  K --> L[Raw scanner JSON artifacts]
  L --> M[Consolidated report and policy gate]
+ M --> W[SARIF 2.1 conversion]
+ W --> X[GitHub Code Scanning upload]
  E --> N[CycloneDX repository SBOM]
  F --> O[Trivy image scan and image SBOM]
  G --> P[OWASP ZAP passive baseline]
@@ -56,7 +58,7 @@ sequenceDiagram
  R-->>G: Fail on policy errors, blocking findings, or scanner job failures
 ```
 
-The six scanner reports are Semgrep, Gitleaks, OSV-Scanner, Trivy, Checkov, and zizmor. Missing or malformed reports are policy errors when all reports are required. A scanner job failure also fails the overall Security workflow.
+The six scanner reports are Semgrep, Gitleaks, OSV-Scanner, Trivy, Checkov, and zizmor. Missing or malformed reports are policy errors when all reports are required. A scanner job failure also fails the overall Security workflow. Phase 9 converts a complete normalized report to SARIF 2.1.0 and uploads it to GitHub Code Scanning. The consolidated report job alone receives `security-events: write`; source scanners remain read-only. Fork pull requests do not upload SARIF.
 
 ## DAST/API data flow
 

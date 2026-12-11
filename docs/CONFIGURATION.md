@@ -49,3 +49,10 @@ The baseline is versioned policy for rulesets applying to the actual default bra
 Change this baseline only through a reviewed pull request with a reason and risk explanation. Do not loosen a requirement simply to make the audit green.
 
 The scheduled/manual audit uses the `REPOSITORY_AUDIT_TOKEN` Actions secret when configured. Use a repository-scoped fine-grained token with **Administration: read** only. The workflow token fallback is `GITHUB_TOKEN` with `contents: read`; if GitHub does not allow that token to inspect rulesets, the report is UNKNOWN and the workflow fails closed. Do not give the audit write access.
+
+
+## SARIF and GitHub Code Scanning (Phase 9)
+
+The Security workflow creates `reports/security-summary.sarif` from the validated `reports/security-summary.json` report. It uses SARIF 2.1.0 and the stable upload category `ai-devsecops-toolkit/security`. The SARIF file is retained as the seven-day `code-scanning-sarif` artifact.
+
+Only the Security workflow's consolidated report job receives `security-events: write`. Keep scanner jobs read-only. The uploader is pinned to a full commit SHA. Upload is skipped for pull requests from forks. The workflow uses the GitHub Actions token with the job-scoped permission and does not require a separate personal access token or a new repository secret.
