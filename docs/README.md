@@ -54,7 +54,7 @@ For contribution requirements, see [CONTRIBUTING.md](../CONTRIBUTING.md). For vu
 - [Phase 6 readiness](PHASE-6-READINESS.md): DAST/API controls are merged; authorized operational validation remains separate.
 - [Phase 7 release-integrity audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md): implementation merged through PR #16; production signing setup and a controlled tag-triggered release remain.
 - [Phase 8 security posture](PHASE-8-SECURITY-POSTURE-MONITORING.md): implementation merged through PR #20; read-only token setup and live audit remain.
-- [Phase 9 SARIF](PHASE-9-SARIF-CODE-SCANNING.md): implementation is on `feat/phase-9-sarif-code-scanning`; PR validation is pending.
+- [Phase 9 SARIF](PHASE-9-SARIF-CODE-SCANNING.md): implemented on `feat/phase-9-sarif-code-scanning`; PR #21 checks passed, Semgrep message disclosure finding fixed and inline thread resolved. An approving review and merge remain.
 
 ## Repository root references
 
