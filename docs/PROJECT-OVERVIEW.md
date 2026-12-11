@@ -16,8 +16,9 @@ The repository description identifies Java Spring Boot microservices and React a
 6. Scan a root-level container image when a Dockerfile is present.
 7. Provide controlled, manually dispatched DAST and API contract checks.
 8. Audit selected GitHub repository security settings without modifying them.
-9. Package reviewed main-branch commits with signed checksums, provenance and an SBOM.
-10. Offer optional local AI review while retaining human approval and merge control.
+9. Publish sanitized, source-located scanner findings to GitHub Code Scanning using SARIF.
+10. Package reviewed main-branch commits with signed checksums, provenance and an SBOM.
+11. Offer optional local AI review while retaining human approval and merge control.
 
 ## 3. Non-goals
 
@@ -50,6 +51,7 @@ Nuclei, authenticated DAST, and active penetration testing are not enabled in th
 | API contract checks | Schemathesis, GET-only bounded run | `.github/workflows/api-contract-test.yml` |
 | Repository settings audit | Read-only GitHub API audit | `.github/workflows/repository-hardening.yml` |
 | Security posture monitoring | Versioned default-branch ruleset baseline and scheduled drift audit | `.github/workflows/security-posture.yml`, `scripts/phase8_posture.py` |
+| SARIF and Code Scanning | Convert normalized scanner findings to SARIF 2.1.0 and upload to GitHub Code Scanning | `scripts/security_to_sarif.py`, `.github/workflows/security.yml` |
 | Release packaging and verification | Git archive, CycloneDX SBOM, provenance, RSA-SHA256 signature and offline verifier | `.github/workflows/release.yml`, `scripts/verify-release.py` |
 | Local AI PR review | Ollama and PR-Agent example configuration | `docker-compose.ai.yml`, `config/.pr_agent.toml` |
 
@@ -63,15 +65,16 @@ The documentation records the repository's staged evolution:
 - **Phase 5:** Repository-level hardening audit and security configuration guidance.
 - **Phase 6:** DAST/API validation controls were merged in PR #15; a separately authorized staging run remains outstanding. No live target or OpenAPI schema is configured by default. See [Phase 6 readiness](PHASE-6-READINESS.md).
 - **Phase 7:** Signed checksums, provenance, exact-commit workflow gates and offline consumer verification were merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16) on December 9, 2026. Production signing secrets, the trusted public-key fingerprint, protected version tags and a controlled tag-triggered release still require maintainer setup and validation. See [Release Operations](RELEASE-OPERATIONS.md) and [Phase 7 Release Integrity Audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md).
-- **Phase 8:** Continuous repository security posture monitoring is implemented on `feat/phase-8-security-posture-monitoring`. It adds a versioned baseline, active default-branch ruleset evaluation, weekly/manual audit execution, and JSON evidence. Push validation has passed; review and read-only token setup remain. See [Phase 8: Security Posture Monitoring](PHASE-8-SECURITY-POSTURE-MONITORING.md).
+- **Phase 8:** Continuous repository security posture monitoring was merged through [PR #20](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/20). It adds a versioned baseline, active default-branch ruleset evaluation, weekly/manual audit execution, and JSON evidence. Read-only token setup and live audit review remain. See [Phase 8: Security Posture Monitoring](PHASE-8-SECURITY-POSTURE-MONITORING.md).
+- **Phase 9:** SARIF 2.1.0 generation and GitHub Code Scanning integration are being implemented on `feat/phase-9-sarif-code-scanning`. It adds sanitized source-located findings, stable fingerprints, a pinned uploader, and job-scoped `security-events: write`. PR validation remains pending. See [Phase 9: SARIF and Code Scanning](PHASE-9-SARIF-CODE-SCANNING.md).
 
 The phase labels describe implementation increments, not independent security certifications. Phase 6 must not be marked complete based only on the presence of workflow files.
 
 ## 6. Current operational constraints
 
 - The repository's default branch is `main`.
-- Phases 1–7 are implemented and merged into `main`; production release setup for Phase 7 remains outstanding.
-- Phase 8 is on `feat/phase-8-security-posture-monitoring` and has not yet been merged.
+- Phases 1–8 are implemented and merged into `main`; production release setup for Phase 7 and live posture audit setup for Phase 8 remain outstanding.
+- Phase 9 is on `feat/phase-9-sarif-code-scanning` and has not yet been merged.
 - CI and security workflows use read-only repository permissions at workflow scope.
 - Third-party GitHub Actions are pinned to full commit SHAs in the current workflow files.
 - DAST and API contract workflows require manual dispatch.
