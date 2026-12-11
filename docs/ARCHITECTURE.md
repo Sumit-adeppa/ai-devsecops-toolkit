@@ -16,6 +16,7 @@ flowchart TD
  B --> I[Repository hardening audit]
  B --> J[Tag release workflow]
  B --> T[Scheduled/manual security posture audit]
+ B --> AI[Developer-run local AI PR review]
  D --> K[Semgrep, Gitleaks, OSV, Trivy, Checkov, zizmor]
  K --> L[Raw scanner JSON artifacts]
  L --> M[Consolidated report and policy gate]
@@ -29,12 +30,16 @@ flowchart TD
  J --> S[Source archive, checksums, SBOM, release]
  T --> U[Read-only ruleset API]
  U --> V[Versioned baseline comparison and JSON evidence]
+ AI --> AD[GitHub CLI read-only PR diff]
+ AD --> RED[Credential redaction]
+ RED --> OLL[Loopback-only Ollama]
+ OLL --> REP[Local advisory Markdown report]
 ```
 
 ## Components
 
 - **GitHub Actions:** workflows in `.github/workflows/` run on GitHub-hosted Ubuntu runners.
-- **Local scripts:** PowerShell and shell launchers, report normalization, repository audit, and SBOM generation.
+- **Local scripts:** PowerShell and shell launchers, report normalization, repository audit, SBOM generation and the Phase 10 local AI PR reviewer.
 - **Configuration:** scanner policy, approved dynamic-test origins, scanner configuration, and local PR-Agent configuration.
 - **Artifacts:** scanner reports, consolidated summaries, SBOMs, and hardening audit reports. Treat them as potentially sensitive inventory/security metadata.
 
@@ -93,3 +98,8 @@ A repository-scoped token with Administration: read may be required. Inaccessibl
 5. Ollama/PR-Agent prompts and outputs are untrusted; keep Ollama bound to loopback.
 
 See [Threat Model](THREAT-MODEL.md) for assets, threats, controls, and residual risk.
+
+
+## Phase 10 local AI review flow
+
+The developer-run `scripts/local_ai_pr_review.py` uses GitHub CLI to retrieve a pull-request diff, performs best-effort secret redaction, sends the redacted diff only to an Ollama service on numeric loopback, redacts the returned text again, and writes a local Markdown report. It bypasses proxy settings, rejects redirects, and bounds diff/response sizes and request duration. The feature does not run inside GitHub Actions and cannot publish comments, edit repository content, approve or merge pull requests. The report is advisory; human review and CI remain authoritative.

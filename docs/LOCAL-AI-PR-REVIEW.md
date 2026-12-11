@@ -1,6 +1,8 @@
 # Local AI Pull Request Review
 
-The optional AI review setup uses Ollama on your own machine. It does not require a hosted model API key. Model quality and speed depend on available RAM/VRAM; select a model compatible with your machine.
+The repository provides two separate optional local AI review examples. The tested Phase 10 CLI runner is documented in [Phase 10: Privacy-First Local AI Pull-Request Review](PHASE-10-LOCAL-AI-PR-REVIEW.md); it retrieves diffs with GitHub CLI, redacts common credentials, uses an Ollama endpoint restricted to numeric loopback, and writes an advisory report locally. It does not post PR comments or change GitHub state. The PR-Agent example below remains a separate optional setup.
+
+Both approaches use Ollama on your own machine and do not require a hosted model API key. Model quality and speed depend on available RAM/VRAM; select a model compatible with your hardware.
 
 ## Start Ollama
 
@@ -22,7 +24,19 @@ $env:GITHUB_TOKEN = Read-Host "Enter a short-lived GitHub token"
 $env:CONFIG_PATH = (Resolve-Path ".\\config\\.pr_agent.toml").Path
 ```
 
-Run PR-Agent commands according to the installed release's CLI documentation, from the repository directory. Review every suggestion manually and run tests/security checks before applying changes.
+Run PR-Agent commands according to the installed release's CLI documentation, from the repository directory. Review every suggestion manually and run tests/security checks before applying changes. The PR-Agent example can publish comments when configured with write permissions; it is not the Phase 10 read-only CLI.
+
+## Phase 10 CLI usage
+
+Authenticate GitHub CLI with read access to the target repository, then run:
+
+```bash
+python scripts/local_ai_pr_review.py \
+  --repo Sumit-adeppa/ai-devsecops-toolkit \
+  --pr 21
+```
+
+The default local report path is `reports/local-ai-pr-review/pr-21.md`. See the [Phase 10 implementation guide](PHASE-10-LOCAL-AI-PR-REVIEW.md) for safety controls, all command options, test coverage and limitations.
 
 ## Hardware and privacy
 

@@ -10,7 +10,7 @@
 ## Trust boundaries
 - Pull requests and their source branches are untrusted input.
 - Third-party scanner binaries and GitHub Actions are external dependencies.
-- Ollama and PR-Agent are local optional components; their prompts and outputs are not trusted.
+- Ollama and PR-Agent are local optional components; their prompts and outputs are not trusted. The Phase 10 CLI uses numeric loopback, bypasses proxies, refuses redirects and does not perform GitHub writes.
 - DAST targets are external systems and must be explicitly authorized.
 
 ## Main threats and controls
@@ -30,10 +30,13 @@
 | Scanner false negatives | Multiple scanners, manual review, explicit scope and limitations |
 | Repository ruleset drift | Versioned Phase 8 baseline, scheduled read-only ruleset evaluation, JSON evidence and maintainer review |
 | SARIF leaks sensitive scanner data or upload token is overprivileged | Explicit normalized-field allowlist, secret redaction, safe relative paths, fork-upload restriction, pinned uploader and `security-events: write` limited to the report job |
+| Local AI review sends secrets to an external endpoint or follows malicious PR instructions | Best-effort redaction before inference and report writing, untrusted-diff prompt boundary, numeric loopback Ollama URL, proxy bypass, redirect refusal, bounded inputs/outputs and human verification |
 
 SARIF publication depends on a complete scan set and safe normalized source locations. Incomplete or malformed reports block SARIF generation; fork PRs skip upload. Scanner jobs remain read-only and only the consolidated report job receives `security-events: write`.
 
 Repository posture monitoring depends on accurate policy-as-code, sufficient read-only API permissions and human review of REVIEW/UNKNOWN results. It is a drift detector for repository rulesets, not automatic remediation or a replacement for the Phase 5 classic branch-protection audit.
+
+Phase 10 residual risks include missed or encoded secrets, custom credential formats, prompt-injection influence, model hallucinations and incomplete diff context. Redaction and prompt boundaries reduce risk but are not guarantees. AI findings are advisory only and must be checked by a developer.
 
 ## Residual risks
 Static and dependency scanners can miss logic flaws, authorization bugs, runtime issues, and vulnerabilities outside their databases/rules. The baseline DAST workflow is unauthenticated and passive. Security owners must define application-specific threat models, test accounts, and an approved active-testing plan separately.
