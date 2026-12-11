@@ -50,7 +50,7 @@ def repository_uri(value: Any) -> str | None:
     """Return a repository-relative SARIF artifact URI, rejecting unsafe paths."""
     if not isinstance(value, str) or not value.strip():
         return None
-    raw = value.strip().replace("\\\\", "/")
+    raw = value.strip().replace(chr(92), "/")
     # Trivy's scanner container mounts the checked-out repository at /work.
     # Strip only this documented prefix; reject other absolute paths below.
     if raw.startswith("/work/"):
