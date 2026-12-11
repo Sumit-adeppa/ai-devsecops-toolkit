@@ -19,7 +19,7 @@ The implementation is maintained on the default `main` branch. **Phases 1–9 ha
 | **7. Release integrity** | RSA-SHA256 signed checksums, release provenance, exact-commit workflow gates, offline verification and no-overwrite publishing | Merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16); production signing setup and controlled release validation remain |
 | **8. Continuous repository posture** | Versioned baseline, active ruleset drift detection, weekly read-only audit and retained JSON evidence | Merged through [PR #20](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/20); read-only token setup and live audit review remain |
 | **9. SARIF and Code Scanning** | Convert six-scanner results to sanitized SARIF 2.1.0 and upload source-located alerts to GitHub Code Scanning | Merged into `main` through [PR #21](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/21) |
-| **10. Privacy-first local AI PR review** | Retrieve PR diffs, redact common secrets, review with local Ollama and save a local advisory report | Implemented on `feat/phase-10-local-ai-pr-review`; awaiting review and merge |
+| **10. Privacy-first local AI PR review** | Retrieve PR diffs, redact common secrets, review with local Ollama and save a local advisory report | Implemented on `feat/phase-10-local-ai-pr-review`; all five GitHub Actions workflows passed; awaiting review and merge |
 
 **Phase 7 validation:** PR #16 passed all four GitHub Actions checks: CI, Security, Software Bill of Materials and Container Security. CI ran **67 Python unit tests**, including a real OpenSSL RSA-3072 signing/verification integration test that confirms tampering is rejected. The Phase 7 code is merged; a production tag-triggered release has not yet been executed.
 
@@ -300,6 +300,8 @@ python scripts/local_ai_pr_review.py \
 The default report is written to `reports/local-ai-pr-review/pr-21.md`. Existing reports are not overwritten unless `--overwrite` is explicitly provided. Review the report manually and run the project checks independently.
 
 See [Phase 10: Local AI PR Review](docs/PHASE-10-LOCAL-AI-PR-REVIEW.md) and [Local AI PR Review setup](docs/LOCAL-AI-PR-REVIEW.md).
+
+**Phase 10 validation:** CI passed with **128 Python unit tests**. Software Bill of Materials, Container Security, Security Posture Monitoring, and the full six-scanner Security workflow all passed. The Security workflow generated SARIF and GitHub Code Scanning confirmed that analysis processing completed. The local model integration itself is tested with mocked GitHub CLI/Ollama responses; a live local-model review was not run as part of CI.
 
 ## Documentation
 
