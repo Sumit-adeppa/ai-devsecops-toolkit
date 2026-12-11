@@ -45,6 +45,12 @@ class RepositoryUriTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIsNone(repository_uri(path))
 
+    def test_normalizes_known_trivy_container_mount_only(self):
+        self.assertEqual(repository_uri("/work/src/app.py"), "src/app.py")
+        self.assertIsNone(repository_uri("/tmp/src/app.py"))
+        self.assertIsNone(repository_uri("/work/../etc/passwd"))
+        self.assertIsNone(repository_uri("/work/%2e%2e/etc/passwd"))
+
     def test_rejects_parent_traversal_and_control_characters(self):
         self.assertIsNone(repository_uri("../outside.py"))
         self.assertIsNone(repository_uri("src/../../outside.py"))
@@ -56,7 +62,7 @@ class SarifConversionTests(unittest.TestCase):
         sarif, summary = build_sarif(complete_report([finding()]))
         self.assertEqual(sarif["version"], "2.1.0")
         self.assertEqual(len(sarif["runs"]), 6)
-        self.assertEqual(sarif["runs"][0]["runAutomationDetails"]["id"],
+        self.assertEqual(sarif["runs"][0]["automationDetails"]["id"],
                          "ai-devsecops-toolkit/semgrep")
         self.assertEqual(summary["results"], 1)
 
@@ -64,6 +70,8 @@ class SarifConversionTests(unittest.TestCase):
         sarif, _ = build_sarif(complete_report([finding(line=42, severity="CRITICAL")]))
         result = sarif["runs"][0]["results"][0]
         self.assertEqual(result["level"], "error")
+        self.assertIn("aiDevsecopsToolkit/v1", result["partialFingerprints"])
+        self.assertIn("automationDetails", sarif["runs"][0])
         self.assertEqual(
             result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
             "src/app.py",
