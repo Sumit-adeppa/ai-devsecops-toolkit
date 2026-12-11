@@ -56,3 +56,12 @@ The scheduled/manual audit uses the `REPOSITORY_AUDIT_TOKEN` Actions secret when
 The Security workflow creates `reports/security-summary.sarif` from the validated `reports/security-summary.json` report. It uses SARIF 2.1.0 and the stable upload category `ai-devsecops-toolkit/security`. The SARIF file is retained as the seven-day `code-scanning-sarif` artifact.
 
 Only the Security workflow's consolidated report job receives `security-events: write`. Keep scanner jobs read-only. The uploader is pinned to a full commit SHA. Upload is skipped for pull requests from forks. The workflow uses the GitHub Actions token with the job-scoped permission and does not require a separate personal access token or a new repository secret.
+
+
+## Local AI pull-request review (Phase 10)
+
+The tested local CLI is `scripts/local_ai_pr_review.py`. It uses GitHub CLI for read-only diff retrieval and Ollama for local inference. The tool accepts numeric loopback endpoints only, bypasses HTTP proxies, rejects redirects and applies request and response limits. Keep Docker Compose bound to `127.0.0.1`; do not expose Ollama to public or untrusted networks.
+
+The CLI does not send GitHub tokens to the model and does not publish comments, approve pull requests, change repository files or merge. Best-effort credential redaction is applied to the diff before inference and to model output before report writing. It cannot guarantee detection of every secret. Reports are written under the ignored `reports/local-ai-pr-review/` directory.
+
+The PR-Agent sample in `config/.pr_agent.toml` is a separate integration. When configured with a write-capable token, PR-Agent may publish comments. Do not reuse such a token for the Phase 10 read-only CLI.

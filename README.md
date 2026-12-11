@@ -6,7 +6,7 @@ The toolkit combines free and open-source security tools with policy-driven auto
 
 ## Project status
 
-The implementation is maintained on the default `main` branch. **Phases 1–8 have been implemented and merged.** Phase 8 was merged through [PR #20](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/20) on December 10, 2026. Phase 7 was merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16) on December 9, 2026.
+The implementation is maintained on the default `main` branch. **Phases 1–9 have been implemented and merged.** Phase 8 was merged through [PR #20](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/20) on December 10, 2026. Phase 7 was merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16) on December 9, 2026.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -18,7 +18,8 @@ The implementation is maintained on the default `main` branch. **Phases 1–8 ha
 | **6. DAST and API validation** | Authorization/scope checks, exact-origin allowlisting, passive ZAP and bounded Schemathesis checks | Merged through [PR #15](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/15); live testing still requires written authorization |
 | **7. Release integrity** | RSA-SHA256 signed checksums, release provenance, exact-commit workflow gates, offline verification and no-overwrite publishing | Merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16); production signing setup and controlled release validation remain |
 | **8. Continuous repository posture** | Versioned baseline, active ruleset drift detection, weekly read-only audit and retained JSON evidence | Merged through [PR #20](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/20); read-only token setup and live audit review remain |
-| **9. SARIF and Code Scanning** | Convert six-scanner results to sanitized SARIF 2.1.0 and upload source-located alerts to GitHub Code Scanning | Implemented and validated; all checks passed in [PR #21](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/21); awaiting required approval and merge |
+| **9. SARIF and Code Scanning** | Convert six-scanner results to sanitized SARIF 2.1.0 and upload source-located alerts to GitHub Code Scanning | Merged into `main` through [PR #21](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/21) |
+| **10. Privacy-first local AI PR review** | Retrieve PR diffs, redact common secrets, review with local Ollama and save a local advisory report | Implemented on `feat/phase-10-local-ai-pr-review`; all five GitHub Actions workflows passed; awaiting review and merge |
 
 **Phase 7 validation:** PR #16 passed all four GitHub Actions checks: CI, Security, Software Bill of Materials and Container Security. CI ran **67 Python unit tests**, including a real OpenSSL RSA-3072 signing/verification integration test that confirms tampering is rejected. The Phase 7 code is merged; a production tag-triggered release has not yet been executed.
 
@@ -35,7 +36,7 @@ The release workflow will fail closed until its signing secrets and trusted fing
 - Audits selected GitHub repository security settings without changing them.
 - Monitors default-branch repository rulesets against a version-controlled baseline on a weekly schedule and on demand.
 - Packages source and SBOM release assets with signed checksums and provenance.
-- Provides optional local AI-assisted pull-request review as advisory input only.
+- Provides optional local AI-assisted pull-request review as advisory input only, using a tested CLI runner with secret redaction and loopback-only Ollama inference.
 
 ## Security tooling
 
@@ -108,6 +109,7 @@ python -m py_compile \
   scripts/security-report.py \
   scripts/audit-repository-hardening.py \
   scripts/security_to_sarif.py \
+  scripts/local_ai_pr_review.py \
   scripts/create-release-provenance.py \
   scripts/verify-release.py \
   scripts/verify-release-gates.py
@@ -258,9 +260,9 @@ See [Phase 8: Security Posture Monitoring](docs/PHASE-8-SECURITY-POSTURE-MONITOR
 
 Phase 9 adds SARIF 2.1.0 generation to the existing six-scanner Security workflow. The consolidated JSON/Markdown report remains the full report and continues to enforce the existing HIGH/CRITICAL policy gate. The SARIF output provides source-located alerts in GitHub Code Scanning.
 
-The implementation is on `feat/phase-9-sarif-code-scanning` and is not yet merged into `main`. It emits six scanner-specific SARIF runs and repository-relative locations. GitHub's upload action derives source-based fingerprints. Exact-match, unexpired exceptions are excluded from active SARIF results. The converter uses static scanner-authored descriptions instead of normalized finding titles/messages, because Semgrep messages can contain interpolated source values. It fails closed when reports are incomplete, paths are unsafe, or result/size guardrails are exceeded.
+Phase 9 was merged into `main` through [PR #21](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/21). It emits six scanner-specific SARIF runs and repository-relative locations. GitHub's upload action derives source-based fingerprints. Exact-match, unexpired exceptions are excluded from active SARIF results. The converter uses static scanner-authored descriptions instead of normalized finding titles/messages, because Semgrep messages can contain interpolated source values. It fails closed when reports are incomplete, paths are unsafe, or result/size guardrails are exceeded.
 
-**Phase 9 validation:** PR #21 passed CI with **109 Python unit tests**, Software Bill of Materials, Container Security, Security Posture Monitoring baseline validation, and the full six-scanner Security workflow. SARIF generation, artifact upload, GitHub Code Scanning upload and GitHub analysis processing all succeeded. The Semgrep-message disclosure review finding was fixed and its inline thread resolved. PR #21 is open and awaits an approving review before merge.
+**Phase 9 validation:** PR #21 passed CI with **109 Python unit tests**, Software Bill of Materials, Container Security, Security Posture Monitoring baseline validation, and the full six-scanner Security workflow. SARIF generation, artifact upload, GitHub Code Scanning upload and GitHub analysis processing all succeeded. The Semgrep-message disclosure review finding was fixed and its inline thread resolved before merge.
 
 Only the consolidated report job receives `security-events: write`. Scanner jobs remain read-only. Code Scanning uploads are skipped for fork pull requests, while a generated SARIF file is retained as a seven-day workflow artifact. The uploader is pinned to a full commit SHA and waits for GitHub to process the upload.
 
@@ -273,6 +275,33 @@ python scripts/security_to_sarif.py \
 ```
 
 See [Phase 9: SARIF and Code Scanning](docs/PHASE-9-SARIF-CODE-SCANNING.md).
+
+## Phase 10: privacy-first local AI pull-request review
+
+Phase 10 adds a local command-line reviewer at `scripts/local_ai_pr_review.py`. It retrieves a pull-request diff with GitHub CLI, redacts common credential patterns, sends the redacted patch to Ollama on numeric loopback, and writes an advisory Markdown report locally. It is not a GitHub Actions workflow and does not post comments, change files, approve or merge pull requests.
+
+The implementation is on `feat/phase-10-local-ai-pr-review` and is not yet merged. The Ollama endpoint is restricted to `127.0.0.1` or `::1`, bypasses environment proxy settings and rejects redirects. Input/output sizes and request timeouts are bounded. Common secrets are redacted from both the diff and model response. Redaction is best-effort and cannot guarantee that every sensitive value is removed.
+
+Start Ollama and retrieve the example model:
+
+```bash
+docker compose -f docker-compose.ai.yml up -d
+docker exec -it devsecops-ollama ollama pull qwen2.5-coder:7b
+```
+
+Authenticate GitHub CLI with read access to the target repository, then run:
+
+```bash
+python scripts/local_ai_pr_review.py \
+  --repo Sumit-adeppa/ai-devsecops-toolkit \
+  --pr 21
+```
+
+The default report is written to `reports/local-ai-pr-review/pr-21.md`. Existing reports are not overwritten unless `--overwrite` is explicitly provided. Review the report manually and run the project checks independently.
+
+See [Phase 10: Local AI PR Review](docs/PHASE-10-LOCAL-AI-PR-REVIEW.md) and [Local AI PR Review setup](docs/LOCAL-AI-PR-REVIEW.md).
+
+**Phase 10 validation:** CI passed with **128 Python unit tests**. Software Bill of Materials, Container Security, Security Posture Monitoring, and the full six-scanner Security workflow all passed. The Security workflow generated SARIF and GitHub Code Scanning confirmed that analysis processing completed. The local model integration itself is tested with mocked GitHub CLI/Ollama responses; a live local-model review was not run as part of CI.
 
 ## Documentation
 
