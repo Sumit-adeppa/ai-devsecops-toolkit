@@ -26,7 +26,7 @@ Publish the existing six-scanner security findings in GitHub Code Scanning by co
 - Output schema version is **2.1.0**.
 - CRITICAL/HIGH map to SARIF `error`, MEDIUM to `warning`, and LOW/INFO to `note`.
 - Rule descriptors are deduplicated per scanner. Each result references its rule using `ruleId` and `ruleIndex`.
-- Result fingerprints are SHA-256 hashes over the scanner, rule ID, repository-relative path and line. They are stable across unchanged runs.
+- The SARIF file omits synthetic fingerprints and supplies a repository-root URI base. The pinned GitHub upload action can derive its source-line fingerprint from the checked-out source, avoiding a metadata hash that would not represent the actual source line.
 - File URIs must be repository-relative. Absolute paths, external URLs, control characters and parent traversal are rejected.
 - Trivy's known `/work/` container mount is normalized to the repository-relative suffix. Other absolute paths remain rejected.
 - Every active finding must have a safe file location. The converter refuses the complete SARIF upload rather than silently dropping a finding that GitHub could not display.
@@ -48,20 +48,12 @@ The repository is public. Availability of Code Scanning for private repositories
 After creating a complete `reports/security-summary.json` using the existing report normalizer, run:
 
 ```bash
-python scripts/security-to-sarif.py \
-  --input-json reports/security-summary.json \
-  --output-sarif reports/security-summary.sarif
-```
-
-The converter script is named `security_to_sarif.py`; the command above uses its direct file path:
-
-```bash
 python scripts/security_to_sarif.py \
   --input-json reports/security-summary.json \
   --output-sarif reports/security-summary.sarif
 ```
 
-It returns exit code 0 when the SARIF file is written, and exit code 2 when the source report is incomplete, malformed, unsafe to map, or exceeds the size/result limits.
+The converter returns exit code 0 when the SARIF file is written, and exit code 2 when the source report is incomplete, malformed, unsafe to map, or exceeds the size/result limits.
 
 ## Validation and acceptance
 
