@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import posixpath
 import re
 import sys
 from collections import defaultdict
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from typing import Any
 
 SCANNERS = ("semgrep", "gitleaks", "osv", "trivy", "checkov", "zizmor")
@@ -49,16 +50,17 @@ def repository_uri(value: Any) -> str | None:
     if not isinstance(value, str) or not value.strip():
         return None
     raw = value.strip().replace("\\", "/")
+    decoded = unquote(raw)
     if (
-        raw.startswith("/")
-        or re.match(r"^[A-Za-z]:", raw)
-        or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", raw)
-        or any(ord(char) < 32 for char in raw)
+        decoded.startswith("/")
+        or re.match(r"^[A-Za-z]:", decoded)
+        or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", decoded)
+        or any(ord(char) < 32 for char in decoded)
     ):
         return None
-    if any(segment == ".." for segment in raw.split("/")):
+    if any(segment == ".." for segment in decoded.split("/")):
         return None
-    normalized = posixpath.normpath(raw)
+    normalized = posixpath.normpath(decoded)
     if normalized in ("", ".", "..") or normalized.startswith("../"):
         return None
     return quote(normalized, safe="/-._~")
@@ -185,9 +187,18 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
                 properties["package"] = finding["package"]
             if finding["advisory"]:
                 properties["advisory"] = finding["advisory"]
+            fingerprint_input = json.dumps(
+                [scanner, finding["rule_id"], finding["uri"], finding["line"]],
+                ensure_ascii=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            partial_fingerprint = hashlib.sha256(fingerprint_input).hexdigest()
             results.append({
                 "ruleId": finding["rule_id"],
                 "ruleIndex": rule_indexes[finding["rule_id"]],
+                "partialFingerprints": {
+                    "aiDevsecopsToolkit/v1": partial_fingerprint,
+                },
                 "level": SARIF_LEVEL[finding["severity"]],
                 "message": {"text": finding["title"]},
                 "locations": [{"physicalLocation": physical}],
@@ -202,7 +213,7 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
                     "rules": rules,
                 }
             },
-            "runAutomationDetails": {"id": f"ai-devsecops-toolkit/{scanner}"},
+            "automationDetails": {"id": f"ai-devsecops-toolkit/{scanner}"},
             "results": results,
         })
         counts[scanner] = len(results)
