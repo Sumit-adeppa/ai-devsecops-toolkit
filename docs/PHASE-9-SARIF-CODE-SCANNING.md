@@ -30,7 +30,7 @@ Publish the existing six-scanner security findings in GitHub Code Scanning by co
 - File URIs must be repository-relative. Absolute paths, external URLs, control characters and parent traversal are rejected.
 - Trivy's known `/work/` container mount is normalized to the repository-relative suffix. Other absolute paths remain rejected.
 - Every active finding must have a safe file location. The converter refuses the complete SARIF upload rather than silently dropping a finding that GitHub could not display.
-- Only explicitly selected normalized fields are included. Raw secret values, Gitleaks matches, Trivy secret matches, author identities and arbitrary scanner fields are never copied.
+- Only explicitly selected normalized fields are included. SARIF does not serialize normalized finding titles or messages from any scanner; Semgrep messages may contain interpolated source values. Rule IDs, severities, repository-relative paths, line numbers, package identifiers and advisory metadata are retained where available. Raw secret values, Gitleaks matches, Trivy secret matches, author identities and arbitrary scanner fields are never copied.
 - Findings covered by an exact-match, unexpired exception remain in the consolidated report but are excluded from SARIF.
 - Missing/invalid scanner reports or consolidated report errors prevent SARIF generation. No partial/empty report is uploaded after an incomplete scan.
 - The converter stops above 5,000 results for one scanner or when compressed output exceeds its 9 MB guardrail. It does not silently truncate findings.
@@ -64,6 +64,7 @@ The Phase 9 tests cover:
 - Stable per-result fingerprints and deduplicated rule descriptors.
 - Exact-match exception suppression.
 - Exclusion of arbitrary extra fields and secret fixtures.
+- End-to-end parsing of a Semgrep finding with a credential-like interpolated message, proving the expanded message is absent from SARIF.
 - Repository path validation and Trivy mount normalization.
 - Incomplete/malformed scanner reports and consolidated errors.
 - Invalid scanner/severity values and CLI file output.
