@@ -6,7 +6,7 @@ The toolkit combines free and open-source security tools with policy-driven auto
 
 ## Project status
 
-The implementation is maintained on the default `main` branch. **Phases 1–7 have been implemented and merged.** Phase 7 was merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16) on December 9, 2026.
+The implementation is maintained on the default `main` branch. **Phases 1–8 have been implemented and merged.** Phase 8 was merged through [PR #20](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/20) on December 10, 2026. Phase 7 was merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16) on December 9, 2026.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -17,7 +17,8 @@ The implementation is maintained on the default `main` branch. **Phases 1–7 ha
 | **5. Repository hardening** | Read-only audit of selected GitHub repository controls and administrator guidance | Implemented in `main`; manual settings review remains |
 | **6. DAST and API validation** | Authorization/scope checks, exact-origin allowlisting, passive ZAP and bounded Schemathesis checks | Merged through [PR #15](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/15); live testing still requires written authorization |
 | **7. Release integrity** | RSA-SHA256 signed checksums, release provenance, exact-commit workflow gates, offline verification and no-overwrite publishing | Merged through [PR #16](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/16); production signing setup and controlled release validation remain |
-| **8. Continuous repository posture** | Versioned baseline, active ruleset drift detection, weekly read-only audit and retained JSON evidence | Implemented on `feat/phase-8-security-posture-monitoring`; PR validation passed, review and token setup remain |
+| **8. Continuous repository posture** | Versioned baseline, active ruleset drift detection, weekly read-only audit and retained JSON evidence | Merged through [PR #20](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/20); read-only token setup and live audit review remain |
+| **9. SARIF and Code Scanning** | Convert six-scanner results to sanitized SARIF 2.1.0 and upload source-located alerts to GitHub Code Scanning | Implemented on `feat/phase-9-sarif-code-scanning`; workflow validation pending |
 
 **Phase 7 validation:** PR #16 passed all four GitHub Actions checks: CI, Security, Software Bill of Materials and Container Security. CI ran **67 Python unit tests**, including a real OpenSSL RSA-3072 signing/verification integration test that confirms tampering is rejected. The Phase 7 code is merged; a production tag-triggered release has not yet been executed.
 
@@ -27,7 +28,7 @@ The release workflow will fail closed until its signing secrets and trusted fing
 
 - Runs repository tests and supported root-level project checks in GitHub Actions.
 - Scans source code, Git history, dependencies, container filesystems and infrastructure-as-code.
-- Consolidates scanner output into normalized JSON and Markdown reports.
+- Consolidates scanner output into normalized JSON and Markdown reports, with SARIF 2.1.0 output for GitHub Code Scanning.
 - Applies configurable severity thresholds and narrowly scoped, expiring finding exceptions.
 - Generates CycloneDX software bills of materials for repository and container inventory.
 - Runs manually dispatched, bounded DAST/API checks only against explicitly authorized and allowlisted targets.
@@ -56,7 +57,7 @@ Related documentation: [Scanner coverage](docs/SCANNERS.md), [Security operation
 | Workflow | Trigger / purpose |
 |---|---|
 | **CI** | Push, pull request and manual. Enforces workflow policy, runs Python unit tests, and detects supported root-level Maven, Gradle, npm, Python and Go manifests. |
-| **Security** | Push, pull request, weekly schedule and manual. Runs the six scanners and consolidated findings/policy job. |
+| **Security** | Push, pull request, weekly schedule and manual. Runs six scanners, consolidates findings, generates SARIF and publishes eligible results to GitHub Code Scanning. |
 | **Software Bill of Materials** | Push, pull request and manual. Generates and validates a CycloneDX JSON repository SBOM. |
 | **Container Security** | Push, pull request and manual. Builds and scans a root-level Dockerfile image when present. |
 | **Authorized DAST Baseline** | Manual only. Runs OWASP ZAP passive baseline against an exact allowlisted origin. |
@@ -254,6 +255,24 @@ The workflow runs every Monday at 06:17 UTC and can be run manually. Its audit j
 
 See [Phase 8: Security Posture Monitoring](docs/PHASE-8-SECURITY-POSTURE-MONITORING.md).
 
+## Phase 9: SARIF and GitHub Code Scanning
+
+Phase 9 adds SARIF 2.1.0 generation to the existing six-scanner Security workflow. The consolidated JSON/Markdown report remains the full report and continues to enforce the existing HIGH/CRITICAL policy gate. The SARIF output provides source-located alerts in GitHub Code Scanning.
+
+The implementation is on `feat/phase-9-sarif-code-scanning` and is not yet merged into `main`. It emits six scanner-specific SARIF runs, stable finding fingerprints, and repository-relative locations. Exact-match, unexpired exceptions are excluded from active SARIF results. The converter fails closed when reports are incomplete, paths are unsafe, or result/size guardrails are exceeded.
+
+Only the consolidated report job receives `security-events: write`. Scanner jobs remain read-only. Code Scanning uploads are skipped for fork pull requests, while a generated SARIF file is retained as a seven-day workflow artifact. The uploader is pinned to a full commit SHA and waits for GitHub to process the upload.
+
+Run the converter locally after generating a complete `reports/security-summary.json`:
+
+```bash
+python scripts/security_to_sarif.py \
+  --input-json reports/security-summary.json \
+  --output-sarif reports/security-summary.sarif
+```
+
+See [Phase 9: SARIF and Code Scanning](docs/PHASE-9-SARIF-CODE-SCANNING.md).
+
 ## Documentation
 
 Start with the [Project Documentation index](docs/README.md).
@@ -277,6 +296,7 @@ Start with the [Project Documentation index](docs/README.md).
 | [Phase 6](docs/PHASE-6-READINESS.md) | DAST/API controls and operational prerequisites |
 | [Phase 7 audit](docs/PHASE-7-RELEASE-INTEGRITY-AUDIT.md) | Release integrity findings, merged remediation and remaining production validation |
 | [Phase 8](docs/PHASE-8-SECURITY-POSTURE-MONITORING.md) | Continuous repository security posture and ruleset drift monitoring |
+| [Phase 9](docs/PHASE-9-SARIF-CODE-SCANNING.md) | SARIF 2.1.0 generation, GitHub Code Scanning upload and safety boundaries |
 | [Release operations](docs/RELEASE-OPERATIONS.md) | Signing setup, publishing, verification and key rotation |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common failures and diagnostics |
 | [Contribution guide](CONTRIBUTING.md) | Contribution workflow and expectations |
