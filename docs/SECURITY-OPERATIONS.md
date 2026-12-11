@@ -89,3 +89,16 @@ Interpret the audit result as follows:
 Only PASS exits successfully. REVIEW and UNKNOWN are not passes. The Phase 8 workflow does not change repository settings; remediate findings manually through GitHub Settings and rerun the audit. It evaluates repository rulesets; use the Phase 5 Repository Hardening Audit for classic branch protection and other settings.
 
 For live ruleset access, configure the repository-scoped `REPOSITORY_AUDIT_TOKEN` secret with **Administration: read** permission. Do not use a token with write access. Without the secret, the workflow falls back to `GITHUB_TOKEN` with `contents: read`, and restricted API responses become UNKNOWN.
+
+
+## GitHub Code Scanning and SARIF (Phase 9)
+
+The Security workflow converts a complete consolidated report into SARIF 2.1.0 and uploads it to GitHub Code Scanning. Use **Security → Code scanning** in the repository to review source-located alerts. The seven-day `code-scanning-sarif` artifact is available from the workflow run for diagnostics.
+
+SARIF upload requires the consolidated report job's `security-events: write` permission. That permission is not granted to scanner jobs. Upload is skipped for pull requests whose head repository differs from the base repository; the report and SARIF artifact can still be retained when generated.
+
+The converter blocks SARIF publication when any scanner report is missing/invalid or the consolidated report contains errors. It also refuses unsafe/missing source paths and oversized output rather than silently omitting active findings. Exact-match, unexpired exceptions are excluded from active SARIF results. The consolidated JSON/Markdown report remains the full audit record and its existing HIGH/CRITICAL policy gate remains authoritative.
+
+When investigating a SARIF upload failure, check that all six scanner reports were produced and downloaded, the consolidated report has no errors, every active finding has a safe repository-relative path, and the upload was not skipped for a fork pull request. Verify GitHub's processing result in the Actions run and check **Security → Code scanning**. Do not interpret a missing SARIF alert as proof that a finding is absent; review the consolidated report and scanner status as well.
+
+See [Phase 9](PHASE-9-SARIF-CODE-SCANNING.md).
