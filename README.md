@@ -107,6 +107,7 @@ python -m py_compile \
   scripts/security_report.py \
   scripts/security-report.py \
   scripts/audit-repository-hardening.py \
+  scripts/security_to_sarif.py \
   scripts/create-release-provenance.py \
   scripts/verify-release.py \
   scripts/verify-release-gates.py
@@ -249,9 +250,7 @@ Configure and manually verify the relevant settings in GitHub, including:
 
 Phase 8 adds a version-controlled ruleset baseline and a scheduled, read-only audit of active repository branch rulesets that apply to the actual default branch. It checks pull-request enforcement, minimum approving reviews, required status checks, conversation resolution, branch-deletion restrictions and non-fast-forward restrictions. Always-bypass actors are flagged for human review when visible.
 
-Phase 8 was merged into `main` through [PR #20](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/20) on December 10, 2026. It adds the versioned ruleset baseline and scheduled, read-only default-branch ruleset audit. The workflow uploads a 30-day JSON report named `phase-8-security-posture`. A repository-scoped read-only `REPOSITORY_AUDIT_TOKEN` with the permission required to read rulesets is still recommended for full visibility; inaccessible ruleset data is reported as UNKNOWN, and hidden bypass details as REVIEW.
-
-The workflow runs every Monday at 06:17 UTC and can be run manually. Its audit job uploads a 30-day JSON report named `phase-8-security-posture`. For full ruleset visibility, configure a fine-grained, repository-scoped read-only `REPOSITORY_AUDIT_TOKEN` Actions secret with the permission required to read repository rulesets. Without that secret, the workflow uses `GITHUB_TOKEN`; inaccessible ruleset data is reported as UNKNOWN and fails closed. GitHub may hide bypass-actor details from a read-only caller, which the report marks as REVIEW. The workflow never changes repository settings.
+Phase 8 was merged into `main` through [PR #20](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/20) on December 10, 2026. The workflow runs every Monday at 06:17 UTC and can be run manually. It uploads a 30-day JSON report named `phase-8-security-posture`. For full ruleset visibility, a repository-scoped read-only `REPOSITORY_AUDIT_TOKEN` with permission to read repository rulesets is recommended. Without it, inaccessible ruleset data is reported as UNKNOWN and hidden bypass details as REVIEW. The workflow never changes repository settings.
 
 See [Phase 8: Security Posture Monitoring](docs/PHASE-8-SECURITY-POSTURE-MONITORING.md).
 
