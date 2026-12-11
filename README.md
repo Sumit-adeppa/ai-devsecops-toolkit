@@ -6,7 +6,7 @@ The project combines GitHub Actions with free and open-source security tools. Lo
 
 ## Project status
 
-The default branch is \`main\`. Phases 1–10 are implemented and merged. Phase 10 was merged through [PR #22](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/22) on December 11, 2026. Phase 11 is being implemented on \`feat/phase-11-ai-security-triage\` and is not merged until its pull request is reviewed and accepted.
+The default branch is `main`. Phases 1–10 are implemented and merged. Phase 10 was merged through [PR #22](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/22) on December 11, 2026. Phase 11 is being implemented on `feat/phase-11-ai-security-triage` and is not merged until its pull request is reviewed and accepted.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -37,7 +37,7 @@ The default branch is \`main\`. Phases 1–10 are implemented and merged. Phase 
 
 ## Architecture at a glance
 
-\`\`\`text
+```text
 GitHub push / pull request
         |
         +--> CI and unit tests
@@ -61,7 +61,7 @@ Developer workstation
         +--> Phase 11: complete consolidated report --> validation/redaction
                     --> exact duplicate candidates --> loopback Ollama
                     --> advisory JSON/Markdown triage reports
-\`\`\`
+```
 
 GitHub Actions scanner workflows remain the source of authoritative scan and policy outcomes. Phase 10 and Phase 11 are optional local tools; neither is a GitHub Actions AI agent.
 
@@ -98,7 +98,7 @@ See [Scanner coverage](docs/SCANNERS.md), [Configuration](docs/CONFIGURATION.md)
 | Security Posture Monitoring | Weekly schedule, manual dispatch, push and relevant pull-request changes. Read-only default-branch ruleset drift monitoring. |
 | Release | Version-tag push. Exact-commit workflow gate, source archive, SBOM, provenance, RSA-SHA256 checksum signature, verification and no-overwrite publishing. |
 
-Third-party GitHub Actions are pinned to reviewed full commit SHAs in workflow definitions. Workflow YAML under \`.github/workflows/\` is the executable source of truth. See [Workflow Reference](docs/WORKFLOWS.md).
+Third-party GitHub Actions are pinned to reviewed full commit SHAs in workflow definitions. Workflow YAML under `.github/workflows/` is the executable source of truth. See [Workflow Reference](docs/WORKFLOWS.md).
 
 The CI workflow currently detects root-level Maven, Gradle, npm, Python and Go manifests. Nested monorepos may require explicit matrix configuration. Gradle projects need a committed wrapper; npm projects need a lockfile for deterministic installation.
 
@@ -112,28 +112,28 @@ The CI workflow currently detects root-level Maven, Gradle, npm, Python and Go m
 - Anchore Syft for local SBOM generation.
 - Docker for container workflows and local Ollama.
 - OpenSSL for release signature verification.
-- GitHub CLI (\`gh\`) authenticated with repository read access for Phase 10.
+- GitHub CLI (`gh`) authenticated with repository read access for Phase 10.
 - A reviewed OpenAPI schema and written authorization before running API contract tests.
 
 Install tools using their official installation instructions. CI pins selected Actions and scanner versions.
 
 ### Clone
 
-\`\`\`bash
+```bash
 git clone https://github.com/Sumit-adeppa/ai-devsecops-toolkit.git
 cd ai-devsecops-toolkit
-\`\`\`
+```
 
 ### Run local checks
 
-\`\`\`bash
+```bash
 python -m unittest discover -s tests -v
 python .github/scripts/workflow-policy.py
-\`\`\`
+```
 
 Compile the main Python utilities:
 
-\`\`\`bash
+```bash
 python -m py_compile \\
   scripts/security_report.py \\
   scripts/security-report.py \\
@@ -144,23 +144,23 @@ python -m py_compile \\
   scripts/create-release-provenance.py \\
   scripts/verify-release.py \\
   scripts/verify-release-gates.py
-\`\`\`
+```
 
 Run the optional scanner launchers:
 
 **Windows PowerShell**
 
-\`\`\`powershell
+```powershell
 ./scripts/security-check.ps1
-\`\`\`
+```
 
 **Linux/macOS**
 
-\`\`\`bash
+```bash
 bash scripts/security-check.sh
-\`\`\`
+```
 
-Missing local tools may be reported as \`SKIP\`. A skipped scanner is not a pass. Install the tool and rerun when that check is required.
+Missing local tools may be reported as `SKIP`. A skipped scanner is not a pass. Install the tool and rerun when that check is required.
 
 ### Generate a repository SBOM
 
@@ -168,34 +168,34 @@ Install Syft first.
 
 **Windows PowerShell**
 
-\`\`\`powershell
+```powershell
 ./scripts/generate-sbom.ps1
-\`\`\`
+```
 
 **Linux/macOS**
 
-\`\`\`bash
+```bash
 bash scripts/generate-sbom.sh
-\`\`\`
+```
 
-The generated output is \`reports/sbom.cdx.json\`. Scanner reports and SBOMs may reveal software inventory and repository details; handle them as potentially sensitive artifacts.
+The generated output is `reports/sbom.cdx.json`. Scanner reports and SBOMs may reveal software inventory and repository details; handle them as potentially sensitive artifacts.
 
 ## Phase 4: consolidated security findings
 
-The six scanner reports are normalized by \`scripts/security_report.py\`; \`scripts/security-report.py\` is the compatibility CLI. Policy is stored in \`config/security-policy.json\`.
+The six scanner reports are normalized by `scripts/security_report.py`; `scripts/security-report.py` is the compatibility CLI. Policy is stored in `config/security-policy.json`.
 
 The default policy uses a HIGH blocking threshold. Exceptions must match the exact scanner, rule ID and repository-relative path, include a reason, and have a future expiry date. Wildcards, parent traversal and expired exceptions are rejected.
 
 Typical local invocation after collecting all six raw scanner reports:
 
-\`\`\`bash
+```bash
 python scripts/security-report.py \\
   --input-dir reports/raw \\
   --policy config/security-policy.json \\
   --require-all
-\`\`\`
+```
 
-Exit codes: \`0\` means no active findings at or above the configured threshold and no report errors; \`1\` means blocking findings; \`2\` means invalid policy, missing/invalid required report, or report validation error. Unknown severities and OSV findings without numeric CVSS are treated conservatively as HIGH.
+Exit codes: `0` means no active findings at or above the configured threshold and no report errors; `1` means blocking findings; `2` means invalid policy, missing/invalid required report, or report validation error. Unknown severities and OSV findings without numeric CVSS are treated conservatively as HIGH.
 
 ## Phase 6: authorized DAST and API testing
 
@@ -203,7 +203,7 @@ Dynamic and API testing may only be run against systems you own or are explicitl
 
 1. Obtain written authorization from the system owner, including the approved environment and test window.
 2. Prefer a dedicated staging environment with synthetic data.
-3. Add only the exact approved origin to \`.security/allowed-targets.txt\` in a reviewed change.
+3. Add only the exact approved origin to `.security/allowed-targets.txt` in a reviewed change.
 4. For API contract testing, add a reviewed OpenAPI JSON/YAML schema inside the repository and define the approved API scope.
 5. Manually dispatch the relevant workflow and monitor its bounded execution.
 
@@ -213,7 +213,7 @@ See [DAST/API Testing](docs/DAST-API-TESTING.md) and [Phase 6 Readiness](docs/PH
 
 ## Phase 7: signed release integrity
 
-The release workflow runs on a version tag in the form \`vMAJOR.MINOR.PATCH\` (optional prerelease suffix) and requires that tag commit to be reachable from \`main\`. It checks successful CI, Security and SBOM push workflow runs for the exact commit; Container Security is also required when a root-level Dockerfile exists.
+The release workflow runs on a version tag in the form `vMAJOR.MINOR.PATCH` (optional prerelease suffix) and requires that tag commit to be reachable from `main`. It checks successful CI, Security and SBOM push workflow runs for the exact commit; Container Security is also required when a root-level Dockerfile exists.
 
 The workflow creates a source archive, CycloneDX SBOM, provenance metadata, SHA-256 manifest, RSA-SHA256 detached signature, and public key. It verifies the bundle before publishing and refuses to overwrite an existing GitHub Release.
 
@@ -221,19 +221,19 @@ Before the first production release, a maintainer must configure:
 
 | GitHub Actions setting | Name | Purpose |
 |---|---|---|
-| Secret | \`RELEASE_SIGNING_PRIVATE_KEY\` | Encrypted PEM RSA private key, at least 3072-bit |
-| Secret | \`RELEASE_SIGNING_KEY_PASSPHRASE\` | Private key passphrase |
-| Repository variable | \`RELEASE_SIGNING_KEY_SHA256\` | Trusted SHA-256 fingerprint of public-key DER encoding |
+| Secret | `RELEASE_SIGNING_PRIVATE_KEY` | Encrypted PEM RSA private key, at least 3072-bit |
+| Secret | `RELEASE_SIGNING_KEY_PASSPHRASE` | Private key passphrase |
+| Repository variable | `RELEASE_SIGNING_KEY_SHA256` | Trusted SHA-256 fingerprint of public-key DER encoding |
 
-Keep the private key and passphrase out of the repository and release assets. Independently communicate the expected key fingerprint through a trusted channel. Also configure and verify \`v*\` tag protections and immutable releases where supported.
+Keep the private key and passphrase out of the repository and release assets. Independently communicate the expected key fingerprint through a trusted channel. Also configure and verify `v*` tag protections and immutable releases where supported.
 
 See [Release Operations](docs/RELEASE-OPERATIONS.md) and [Phase 7 Release Integrity Audit](docs/PHASE-7-RELEASE-INTEGRITY-AUDIT.md). Production signing setup and a controlled tag-triggered release remain operational prerequisites.
 
 ## Phase 8: repository security posture
 
-The Phase 8 workflow compares active rulesets applying to the default branch against \`config/repository-security-baseline.json\`. It checks pull-request requirements, minimum approving reviews, status checks, conversation resolution, branch deletion and non-fast-forward restrictions, and flags bypass actors for human review when visible.
+The Phase 8 workflow compares active rulesets applying to the default branch against `config/repository-security-baseline.json`. It checks pull-request requirements, minimum approving reviews, status checks, conversation resolution, branch deletion and non-fast-forward restrictions, and flags bypass actors for human review when visible.
 
-The workflow runs weekly and manually, and uploads a 30-day JSON report named \`phase-8-security-posture\`. A repository-scoped read-only \`REPOSITORY_AUDIT_TOKEN\` with Administration: read may be required for full ruleset visibility. Inaccessible data is UNKNOWN; hidden bypass details are REVIEW. The workflow never changes repository settings.
+The workflow runs weekly and manually, and uploads a 30-day JSON report named `phase-8-security-posture`. A repository-scoped read-only `REPOSITORY_AUDIT_TOKEN` with Administration: read may be required for full ruleset visibility. Inaccessible data is UNKNOWN; hidden bypass details are REVIEW. The workflow never changes repository settings.
 
 See [Phase 8 documentation](docs/PHASE-8-SECURITY-POSTURE-MONITORING.md).
 
@@ -241,7 +241,7 @@ See [Phase 8 documentation](docs/PHASE-8-SECURITY-POSTURE-MONITORING.md).
 
 Phase 9 converts the validated consolidated report into sanitized SARIF 2.1.0 and uploads eligible findings to GitHub Code Scanning. It emits scanner-specific runs and repository-relative locations, excludes findings covered by exact-match unexpired exceptions, rejects unsafe paths and incomplete scanner sets, and applies result/size limits without silent truncation.
 
-Only the consolidated report job receives \`security-events: write\`; scanner jobs remain read-only. Upload is skipped for fork pull requests. The seven-day \`code-scanning-sarif\` artifact is retained for diagnostics. The consolidated JSON/Markdown report and existing policy gate remain authoritative.
+Only the consolidated report job receives `security-events: write`; scanner jobs remain read-only. Upload is skipped for fork pull requests. The seven-day `code-scanning-sarif` artifact is retained for diagnostics. The consolidated JSON/Markdown report and existing policy gate remain authoritative.
 
 Phase 9 was merged through [PR #21](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/21).
 
@@ -249,24 +249,24 @@ See [Phase 9 documentation](docs/PHASE-9-SARIF-CODE-SCANNING.md).
 
 ## Phase 10: privacy-first local AI pull-request review
 
-The Phase 10 CLI, \`scripts/local_ai_pr_review.py\`, uses GitHub CLI to retrieve a PR diff, redacts common credential patterns, submits the redacted patch to Ollama bound to numeric loopback, and writes a local advisory Markdown report. It does not run as a GitHub Actions agent and does not publish comments, edit files, push commits, approve PRs or merge.
+The Phase 10 CLI, `scripts/local_ai_pr_review.py`, uses GitHub CLI to retrieve a PR diff, redacts common credential patterns, submits the redacted patch to Ollama bound to numeric loopback, and writes a local advisory Markdown report. It does not run as a GitHub Actions agent and does not publish comments, edit files, push commits, approve PRs or merge.
 
 Start the local model service and pull the example model:
 
-\`\`\`bash
+```bash
 docker compose -f docker-compose.ai.yml up -d
 docker exec -it devsecops-ollama ollama pull qwen2.5-coder:7b
-\`\`\`
+```
 
 Authenticate GitHub CLI with read access, then run:
 
-\`\`\`bash
+```bash
 python scripts/local_ai_pr_review.py \\
   --repo Sumit-adeppa/ai-devsecops-toolkit \\
   --pr 21
-\`\`\`
+```
 
-The default report is \`reports/local-ai-pr-review/pr-21.md\`. Existing reports are not overwritten unless \`--overwrite\` is supplied. PR-Agent configuration is a separate optional example and is not used by this read-only CLI.
+The default report is `reports/local-ai-pr-review/pr-21.md`. Existing reports are not overwritten unless `--overwrite` is supplied. PR-Agent configuration is a separate optional example and is not used by this read-only CLI.
 
 Phase 10 was merged through [PR #22](https://github.com/Sumit-adeppa/ai-devsecops-toolkit/pull/22). Its CI validation passed 128 Python unit tests; the model interactions are mocked in CI, so a live local-model review is a separate operator test.
 
@@ -274,24 +274,24 @@ See [Phase 10 documentation](docs/PHASE-10-LOCAL-AI-PR-REVIEW.md).
 
 ## Phase 11: AI-assisted security findings triage
 
-Phase 11 adds \`scripts/ai_security_triage.py\`, an optional local-only triage tool that consumes the complete \`reports/security-summary.json\` produced by Phase 4. It does not replace the consolidated scanner report, change scanner severity, change exception state, change the HIGH/CRITICAL policy gate, or feed back into CI's security decision.
+Phase 11 adds `scripts/ai_security_triage.py`, an optional local-only triage tool that consumes the complete `reports/security-summary.json` produced by Phase 4. It does not replace the consolidated scanner report, change scanner severity, change exception state, change the HIGH/CRITICAL policy gate, or feed back into CI's security decision.
 
 It validates the normalized report and requires all six scanner statuses to be available with internally consistent counts. It excludes exception-suppressed findings from AI triage, re-applies best-effort credential redaction, validates repository-relative paths, assigns deterministic finding IDs, and groups only exact normalized-field duplicates as candidates. Similar-looking but non-identical findings are not silently merged.
 
-The tool sends bounded sanitized metadata only to an Ollama endpoint on numeric loopback (\`127.0.0.1\` or \`::1\`). It bypasses environment proxies, refuses redirects, bounds input/prompt/response sizes and request timeouts, treats scanner text as untrusted data, and requires schema-conforming JSON output with exactly one result per finding ID. Invalid model output fails closed. The output is advisory and must be reviewed by a human.
+The tool sends bounded sanitized metadata only to an Ollama endpoint on numeric loopback (`127.0.0.1` or `::1`). It bypasses environment proxies, refuses redirects, bounds input/prompt/response sizes and request timeouts, treats scanner text as untrusted data, and requires schema-conforming JSON output with exactly one result per finding ID. Invalid model output fails closed. The output is advisory and must be reviewed by a human.
 
 Run it after the Security workflow has produced a complete consolidated report:
 
-\`\`\`bash
+```bash
 python scripts/ai_security_triage.py \\
   --input-json reports/security-summary.json \\
   --output-json reports/ai-security-triage.json \\
   --output-markdown reports/ai-security-triage.md
-\`\`\`
+```
 
-The default model is \`qwen2.5-coder:7b\`; the default Ollama URL is \`http://127.0.0.1:11434\`. The default batch limit is 60 active findings; the hard maximum is 100. The tool refuses to truncate larger reports. Use \`--max-findings\` only when the report fits the configured prompt guardrail. Existing outputs are preserved unless \`--overwrite\` is supplied. A complete report with zero active findings produces empty triage without calling the model.
+The default model is `qwen2.5-coder:7b`; the default Ollama URL is `http://127.0.0.1:11434`. The default batch limit is 60 active findings; the hard maximum is 100. The tool refuses to truncate larger reports. Use `--max-findings` only when the report fits the configured prompt guardrail. Existing outputs are preserved unless `--overwrite` is supplied. A complete report with zero active findings produces empty triage without calling the model.
 
-The JSON and Markdown reports are written under \`reports/\`, which is ignored by Git. AI priority is a suggested work queue, not a CVSS score, scanner severity, exploitation assessment or CI gate. The implementation does not deduplicate approximate matches, create patches, run commands, edit source code, comment on PRs or merge changes.
+The JSON and Markdown reports are written under `reports/`, which is ignored by Git. AI priority is a suggested work queue, not a CVSS score, scanner severity, exploitation assessment or CI gate. The implementation does not deduplicate approximate matches, create patches, run commands, edit source code, comment on PRs or merge changes.
 
 See [Phase 11 documentation](docs/PHASE-11-AI-SECURITY-FINDINGS-TRIAGE.md).
 

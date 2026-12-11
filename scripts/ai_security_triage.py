@@ -339,7 +339,7 @@ def validate_ai_response(content: str, findings: list[dict[str, Any]]) -> tuple[
     try:
         data = strict_json_loads(content)
     except (json.JSONDecodeError, ValueError):
-        raise TriageError("Model output must be valid JSON with no duplicate keys; free-form output is rejected.") from None
+        raise TriageError("Model output must be JSON with no duplicate keys; free-form output is rejected.") from None
     if not isinstance(data, dict) or set(data) != {"overall_summary", "triage"}:
         raise TriageError("Model output has an unexpected structure.")
     summary, redactions = safe_model_text(data["overall_summary"], "overall_summary", 1200)

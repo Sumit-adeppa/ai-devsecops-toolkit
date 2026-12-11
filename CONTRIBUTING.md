@@ -5,8 +5,8 @@ Thank you for helping improve the toolkit. Contributions should improve defensiv
 ## Development workflow
 
 1. Read [SECURITY.md](SECURITY.md), the relevant architecture/runbook guide, and the current workflow definitions.
-2. Start from the latest \`main\` and create a focused branch, for example \`feat/phase-12-example\`, \`fix/report-parser-edge-case\`, or \`docs/update-operator-guide\`.
-3. Keep the change narrowly scoped. Do not work directly on \`main\` or force-push protected branches.
+2. Start from the latest `main` and create a focused branch, for example `feat/phase-12-example`, `fix/report-parser-edge-case`, or `docs/update-operator-guide`.
+3. Keep the change narrowly scoped. Do not work directly on `main` or force-push protected branches.
 4. Add or update unit tests for changed behavior, including failure paths and malformed input.
 5. Update the README and the relevant specialist documentation in the same pull request.
 6. Run the local checks listed below.
@@ -18,7 +18,7 @@ Thank you for helping improve the toolkit. Contributions should improve defensiv
 
 Run from the repository root:
 
-\`\`\`bash
+```bash
 python -m unittest discover -s tests -v
 python .github/scripts/workflow-policy.py
 python -m py_compile \\
@@ -30,7 +30,7 @@ python -m py_compile \\
   scripts/create-release-provenance.py \\
   scripts/verify-release.py \\
   scripts/verify-release-gates.py
-\`\`\`
+```
 
 When touching shell or PowerShell launchers, test the relevant platform behavior where available. When changing scanner parsing, use representative fixtures with secrets and personal data removed. Do not rely only on mocked tests when a safe local integration check is practical.
 
@@ -40,8 +40,8 @@ When touching shell or PowerShell launchers, test the relevant platform behavior
 - If a credential is exposed, revoke/rotate it with its issuing service. Deleting it from the latest commit does not invalidate it or erase Git history.
 - Keep GitHub Actions permissions read-only by default. Add a permission only to the job that demonstrably requires it and document why.
 - Pin third-party GitHub Actions to reviewed full commit SHAs. Avoid untrusted actions and shell interpolation of untrusted values.
-- Keep \`persist-credentials: false\` on checkout unless a specific, reviewed workflow needs authenticated Git operations.
-- Do not introduce \`pull_request_target\` handling of untrusted PR content or grant pull-request write access to a workflow that processes fork content.
+- Keep `persist-credentials: false` on checkout unless a specific, reviewed workflow needs authenticated Git operations.
+- Do not introduce `pull_request_target` handling of untrusted PR content or grant pull-request write access to a workflow that processes fork content.
 - Do not weaken scanner coverage, thresholds, required reports, SARIF path checks, exception validation, workflow policy or release gates to obtain a green build.
 - Exceptions must be exact, justified, expiring and reviewed. Prefer fixing a finding to suppressing it.
 - DAST/API target allowlists may contain only exact targets with documented written authorization. Never add a third-party or production target without explicit approval.
@@ -51,9 +51,9 @@ When touching shell or PowerShell launchers, test the relevant platform behavior
 
 ## Phase 11-specific contribution expectations
 
-Changes to \`scripts/ai_security_triage.py\` must preserve these invariants:
+Changes to `scripts/ai_security_triage.py` must preserve these invariants:
 
-1. Consume the normalized Phase 4 \`security-summary.json\`; do not parse raw scanner reports as an alternate source of truth.
+1. Consume the normalized Phase 4 `security-summary.json`; do not parse raw scanner reports as an alternate source of truth.
 2. Refuse incomplete, invalid or internally inconsistent scanner evidence.
 3. Exclude findings suppressed by active exact-match exceptions.
 4. Preserve scanner severity, existing policy threshold, blocking count, exception records and CI result. AI suggestions must not change the security gate.
@@ -82,7 +82,7 @@ Use clear names, narrow functions, explicit input validation, bounded resource u
 
 ## Documentation
 
-Executable workflow behavior is defined by \`.github/workflows/\`, scripts under \`scripts/\` and \`.github/scripts/\`, and configuration under \`config/\` and \`.security/\`. When behavior changes, update all affected guides in the same pull request. Do not document a planned feature as implemented or describe a local mock test as a live integration test.
+Executable workflow behavior is defined by `.github/workflows/`, scripts under `scripts/` and `.github/scripts/`, and configuration under `config/` and `.security/`. When behavior changes, update all affected guides in the same pull request. Do not document a planned feature as implemented or describe a local mock test as a live integration test.
 
 ## Out of scope
 
