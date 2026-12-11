@@ -72,6 +72,8 @@ class SarifConversionTests(unittest.TestCase):
         self.assertEqual(result["level"], "error")
         self.assertIn("aiDevsecopsToolkit/v1", result["partialFingerprints"])
         self.assertIn("automationDetails", sarif["runs"][0])
+        self.assertIn("aiDevsecopsToolkit/v1", result["partialFingerprints"])
+        self.assertIn("automationDetails", sarif["runs"][0])
         self.assertEqual(
             result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
             "src/app.py",
