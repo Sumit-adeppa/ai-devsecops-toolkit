@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import gzip
-import hashlib
 import json
 import posixpath
 import re
@@ -184,7 +183,12 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
 
         results = []
         for finding in findings:
-            physical = {"artifactLocation": {"uri": finding["uri"]}}
+            physical = {
+                "artifactLocation": {
+                    "uri": finding["uri"],
+                    "uriBaseId": "%SRCROOT%",
+                }
+            }
             if finding["line"] is not None:
                 physical["region"] = {"startLine": finding["line"]}
             properties = {"scanner": scanner, "severity": finding["severity"]}
@@ -192,18 +196,9 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
                 properties["package"] = finding["package"]
             if finding["advisory"]:
                 properties["advisory"] = finding["advisory"]
-            fingerprint_input = json.dumps(
-                [scanner, finding["rule_id"], finding["uri"], finding["line"], finding["title"]],
-                ensure_ascii=True,
-                separators=(",", ":"),
-            ).encode("utf-8")
-            partial_fingerprint = hashlib.sha256(fingerprint_input).hexdigest()
             results.append({
                 "ruleId": finding["rule_id"],
                 "ruleIndex": rule_indexes[finding["rule_id"]],
-                "partialFingerprints": {
-                    "primaryLocationLineHash": partial_fingerprint,
-                },
                 "level": SARIF_LEVEL[finding["severity"]],
                 "message": {"text": finding["title"]},
                 "locations": [{"physicalLocation": physical}],
@@ -211,6 +206,11 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
             })
 
         runs.append({
+            "originalUriBaseIds": {
+                "%SRCROOT%": {
+                    "uri": Path.cwd().resolve().as_uri().rstrip("/") + "/",
+                }
+            },
             "tool": {
                 "driver": {
                     "name": f"AI DevSecOps Toolkit / {TOOL_NAMES[scanner]}",
