@@ -193,7 +193,7 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
             if finding["advisory"]:
                 properties["advisory"] = finding["advisory"]
             fingerprint_input = json.dumps(
-                [scanner, finding["rule_id"], finding["uri"], finding["line"]],
+                [scanner, finding["rule_id"], finding["uri"], finding["line"], finding["title"]],
                 ensure_ascii=True,
                 separators=(",", ":"),
             ).encode("utf-8")
@@ -202,7 +202,7 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
                 "ruleId": finding["rule_id"],
                 "ruleIndex": rule_indexes[finding["rule_id"]],
                 "partialFingerprints": {
-                    "aiDevsecopsToolkit/v1": partial_fingerprint,
+                    "primaryLocationLineHash": partial_fingerprint,
                 },
                 "level": SARIF_LEVEL[finding["severity"]],
                 "message": {"text": finding["title"]},
