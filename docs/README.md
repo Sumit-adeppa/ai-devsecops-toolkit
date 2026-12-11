@@ -18,6 +18,7 @@ This directory is the documentation hub for **AI DevSecOps Toolkit**. It describ
 | [Release operations](RELEASE-OPERATIONS.md) | Signed release setup, provenance, consumer verification, and key rotation |
 | [Phase 7 release-integrity audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md) | Release source-review findings, merged remediation and remaining production validation |
 | [Phase 8 posture monitoring](PHASE-8-SECURITY-POSTURE-MONITORING.md) | Versioned repository security baseline, active ruleset drift detection and scheduled evidence |
+| [Phase 9 SARIF and Code Scanning](PHASE-9-SARIF-CODE-SCANNING.md) | SARIF conversion, GitHub Code Scanning upload and security controls |
 | [Troubleshooting](TROUBLESHOOTING.md) | Common failures, diagnostics, and safe recovery steps |
 
 ## Specialist guides
@@ -29,6 +30,7 @@ This directory is the documentation hub for **AI DevSecOps Toolkit**. It describ
 - [Phase 4: Security findings management](PHASE-4-SECURITY-FINDINGS.md)
 - [Phase 5: Repository hardening](PHASE-5-REPOSITORY-HARDENING.md)
 - [Phase 8: Continuous Repository Security Posture Monitoring](PHASE-8-SECURITY-POSTURE-MONITORING.md)
+- [Phase 9: SARIF and GitHub Code Scanning](PHASE-9-SARIF-CODE-SCANNING.md)
 - [Local AI pull-request review](LOCAL-AI-PR-REVIEW.md)
 - [Contribution guide](CONTRIBUTING-GUIDE.md)
 
@@ -51,7 +53,8 @@ For contribution requirements, see [CONTRIBUTING.md](../CONTRIBUTING.md). For vu
 - [Phase 5](PHASE-5-REPOSITORY-HARDENING.md): read-only repository hardening audit.
 - [Phase 6 readiness](PHASE-6-READINESS.md): DAST/API controls are merged; authorized operational validation remains separate.
 - [Phase 7 release-integrity audit](PHASE-7-RELEASE-INTEGRITY-AUDIT.md): implementation merged through PR #16; production signing setup and a controlled tag-triggered release remain.
-- [Phase 8 security posture](PHASE-8-SECURITY-POSTURE-MONITORING.md): implementation is on `feat/phase-8-security-posture-monitoring`; PR validation passed and review/token setup remain.
+- [Phase 8 security posture](PHASE-8-SECURITY-POSTURE-MONITORING.md): implementation merged through PR #20; read-only token setup and live audit remain.
+- [Phase 9 SARIF](PHASE-9-SARIF-CODE-SCANNING.md): implementation is on `feat/phase-9-sarif-code-scanning`; PR validation is pending.
 
 ## Repository root references
 
