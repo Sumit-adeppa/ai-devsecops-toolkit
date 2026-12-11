@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from security_to_sarif import SCANNERS, build_sarif, main, repository_uri
+from security_report import parse_semgrep
 
 
 def complete_report(findings=None):
@@ -104,12 +105,43 @@ class SarifConversionTests(unittest.TestCase):
         self.assertEqual(summary["suppressed_findings_excluded"], 1)
         self.assertEqual(sarif["runs"][0]["results"], [])
 
-    def test_untrusted_extra_fields_are_not_copied(self):
+    def test_untrusted_fields_and_normalized_messages_are_not_copied(self):
         secret = "fixture-secret-value-must-not-appear"
-        sarif, _ = build_sarif(complete_report([finding(secret=secret, match=secret, author=secret)]))
+        sarif, _ = build_sarif(complete_report([
+            finding(
+                secret=secret,
+                match=secret,
+                author=secret,
+                title=secret,
+                message=secret,
+            )
+        ]))
         serialized = json.dumps(sarif)
         self.assertNotIn(secret, serialized)
-        self.assertEqual(sarif["runs"][0]["results"][0]["message"]["text"], "Unsafe operation")
+        self.assertIn("python.security.demo", serialized)
+        self.assertIn("Semgrep reported a finding", serialized)
+
+    def test_semgrep_expanded_message_is_never_serialized(self):
+        secret = "ghp_fixture_credential_value_123456789"
+        normalized = parse_semgrep({
+            "results": [{
+                "check_id": "python.security.demo",
+                "path": "src/app.py",
+                "start": {"line": 23},
+                "extra": {
+                    "severity": "ERROR",
+                    "message": f"Found an unsafe value: {secret}",
+                    "metadata": {"cwe": "CWE-798"},
+                },
+            }]
+        })
+        sarif, _ = build_sarif(complete_report(normalized))
+        serialized = json.dumps(sarif)
+        self.assertNotIn(secret, serialized)
+        self.assertNotIn("Found an unsafe value", serialized)
+        self.assertIn("python.security.demo", serialized)
+        self.assertIn("src/app.py", serialized)
+        self.assertIn("CWE-798", serialized)
 
     def test_duplicate_rules_share_one_rule_descriptor(self):
         sarif, _ = build_sarif(complete_report([
