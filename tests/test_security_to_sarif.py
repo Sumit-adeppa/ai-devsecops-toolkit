@@ -66,13 +66,15 @@ class SarifConversionTests(unittest.TestCase):
                          "ai-devsecops-toolkit/semgrep")
         self.assertEqual(summary["results"], 1)
 
-    def test_fingerprint_is_stable_for_unchanged_finding(self):
-        report = complete_report([finding()])
-        sarif_a, _ = build_sarif(report)
-        sarif_b, _ = build_sarif(report)
-        first = sarif_a["runs"][0]["results"][0]["partialFingerprints"]
-        second = sarif_b["runs"][0]["results"][0]["partialFingerprints"]
-        self.assertEqual(first, second)
+    def test_leaves_source_fingerprints_for_upload_action_to_derive(self):
+        sarif, _ = build_sarif(complete_report([finding()]))
+        result = sarif["runs"][0]["results"][0]
+        self.assertNotIn("partialFingerprints", result)
+        self.assertIn("originalUriBaseIds", sarif["runs"][0])
+        self.assertEqual(
+            result["locations"][0]["physicalLocation"]["artifactLocation"]["uriBaseId"],
+            "%SRCROOT%",
+        )
 
     def test_backslash_paths_are_normalized_to_repository_paths(self):
         self.assertEqual(repository_uri(r"src\\app.py"), "src/app.py")
