@@ -116,8 +116,6 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
         if level not in SEVERITY_RANK:
             raise ValueError(f"Finding {index + 1} has an unsupported severity.")
         rule_id = clean_text(finding.get("rule_id"), "unspecified", 300)
-        title = clean_text(finding.get("title"), "Security finding", 300)
-        message = clean_text(finding.get("message"), title, 1000)
         uri = repository_uri(finding.get("path"))
         if uri is None:
             raise ValueError(
@@ -131,8 +129,6 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
         grouped[scanner].append({
             "rule_id": rule_id,
             "severity": level,
-            "title": title,
-            "message": message,
             "uri": uri,
             "line": line,
             "package": clean_text(finding.get("package"), "", 300) if finding.get("package") else "",
@@ -148,7 +144,7 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
             item["uri"],
             item["line"] or 0,
             item["rule_id"],
-            item["title"],
+            item["rule_id"],
         ))
         if len(findings) > MAX_RESULTS_PER_RUN:
             raise ValueError(
@@ -172,8 +168,13 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
             rule = {
                 "id": rule_id,
                 "name": rule_id[:255],
-                "shortDescription": {"text": finding["title"][:1024]},
-                "fullDescription": {"text": finding["message"][:1024]},
+                "shortDescription": {"text": f"{TOOL_NAMES[scanner]} security finding."},
+                "fullDescription": {
+                    "text": (
+                        f"{TOOL_NAMES[scanner]} reported a security finding for rule {rule_id}. "
+                        "Review the source location and consult the original scanner report for details."
+                    )
+                },
                 "defaultConfiguration": {"level": SARIF_LEVEL[finding["severity"]]},
                 "properties": {"tags": ["security", f"scanner/{scanner}"]},
             }
@@ -200,7 +201,9 @@ def build_sarif(report: Any) -> tuple[dict[str, Any], dict[str, Any]]:
                 "ruleId": finding["rule_id"],
                 "ruleIndex": rule_indexes[finding["rule_id"]],
                 "level": SARIF_LEVEL[finding["severity"]],
-                "message": {"text": finding["title"]},
+                "message": {
+                    "text": f"{TOOL_NAMES[scanner]} reported a finding for rule {finding['rule_id']}."
+                },
                 "locations": [{"physicalLocation": physical}],
                 "properties": properties,
             })
