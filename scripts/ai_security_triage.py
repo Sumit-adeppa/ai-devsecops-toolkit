@@ -480,9 +480,36 @@ def markdown_report(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def validate_output_paths(source_path: Path, json_path: Path, md_path: Path) -> None:
+    """Prevent output paths from replacing the authoritative consolidated report."""
+    try:
+        source_resolved = source_path.resolve()
+        json_resolved = json_path.resolve()
+        md_resolved = md_path.resolve()
+    except (OSError, RuntimeError):
+        raise TriageError("Could not safely resolve input and output paths.") from None
+    if json_resolved == source_resolved or md_resolved == source_resolved:
+        raise TriageError("Output paths must not overwrite the consolidated input report.")
+    if json_resolved == md_resolved:
+        raise TriageError("JSON and Markdown output paths must be different.")
+
+    # resolve() detects path and symlink aliases. samefile() also detects hard links.
+    if source_path.exists():
+        for output_path in (json_path, md_path):
+            if output_path.exists():
+                try:
+                    aliases_source = source_path.samefile(output_path)
+                except OSError:
+                    raise TriageError("Could not safely compare input and output files.") from None
+                if aliases_source:
+                    raise TriageError("Output paths must not overwrite the consolidated input report.")
+
+
 def write_outputs(json_path: Path, md_path: Path, json_text: str,
-                  md_text: str, overwrite: bool) -> None:
-    if json_path.resolve() == md_path.resolve():
+                  md_text: str, overwrite: bool, source_path: Path | None = None) -> None:
+    if source_path is not None:
+        validate_output_paths(source_path, json_path, md_path)
+    elif json_path.resolve() == md_path.resolve():
         raise TriageError("JSON and Markdown output paths must be different.")
     for path in (json_path, md_path):
         if path.is_symlink():
@@ -533,6 +560,8 @@ def main(argv: list[str] | None = None) -> int:
             raise TriageError(f"--max-findings must be between 1 and {MAX_FINDINGS}.")
         if not 10 <= args.ollama_timeout <= 900:
             raise TriageError("--ollama-timeout must be between 10 and 900 seconds.")
+        # Validate aliases before reading the report or sending any input to the model.
+        validate_output_paths(args.input_json, args.output_json, args.output_markdown)
         if not args.overwrite and (args.output_json.exists() or args.output_markdown.exists()):
             raise TriageError("An output file already exists; use new paths or pass --overwrite.")
         data = load_summary(args.input_json)
@@ -547,7 +576,7 @@ def main(argv: list[str] | None = None) -> int:
         report = build_report(data, findings, duplicates, triage, model, redactions)
         write_outputs(args.output_json, args.output_markdown,
                       json.dumps(report, indent=2, ensure_ascii=False) + "\n",
-                      markdown_report(report), args.overwrite)
+                      markdown_report(report), args.overwrite, source_path=args.input_json)
     except (TriageError, OSError, ValueError) as exc:
         print(f"AI security triage failed: {exc}", file=sys.stderr)
         return 2

@@ -320,6 +320,51 @@ class OutputTests(unittest.TestCase):
         self.assertIn("&lt;img", rendered)
         self.assertIn("\\|", rendered)
 
+    def test_output_paths_cannot_alias_source_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "security-summary.json"
+            source.write_text('{"source":"authoritative"}', encoding="utf-8")
+            json_alias = root / "reports" / ".." / "security-summary.json"
+            markdown_alias = source
+            markdown_output = root / "triage.md"
+
+            with self.assertRaisesRegex(triage.TriageError, "must not overwrite"):
+                triage.validate_output_paths(source, json_alias, markdown_output)
+            with self.assertRaisesRegex(triage.TriageError, "must not overwrite"):
+                triage.validate_output_paths(source, root / "triage.json", markdown_alias)
+            with self.assertRaisesRegex(triage.TriageError, "must not overwrite"):
+                triage.write_outputs(
+                    json_alias, markdown_output, '{"triage":true}', "# triage",
+                    True, source_path=source,
+                )
+
+            self.assertEqual(source.read_text(encoding="utf-8"), '{"source":"authoritative"}')
+            self.assertFalse(markdown_output.exists())
+
+    def test_main_rejects_input_output_alias_before_read_or_inference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "security-summary.json"
+            markdown = Path(directory) / "triage.md"
+            original = '{"authoritative":"phase-4-report"}'
+            source.write_text(original, encoding="utf-8")
+
+            with patch.object(triage, "load_summary") as load_summary, patch.object(
+                triage, "call_ollama"
+            ) as call_ollama:
+                result = triage.main([
+                    "--input-json", str(source),
+                    "--output-json", str(Path(directory) / "reports" / ".." / "security-summary.json"),
+                    "--output-markdown", str(markdown),
+                    "--overwrite",
+                ])
+
+            self.assertEqual(result, 2)
+            load_summary.assert_not_called()
+            call_ollama.assert_not_called()
+            self.assertEqual(source.read_text(encoding="utf-8"), original)
+            self.assertFalse(markdown.exists())
+
     def test_output_writer_preserves_existing_files_without_overwrite(self):
         with tempfile.TemporaryDirectory() as directory:
             json_path = Path(directory) / "report.json"
